@@ -180,4 +180,22 @@ describe("hataMesaji", () => {
   it("yetki yoksa hesabın izinli olmadığını söyler", () => {
     expect(hataMesaji(new ApiHatasi(403, "yetki_yok", "x"))).toMatch(/hesap/i);
   });
+
+  it("geçersiz istekte sunucunun ham (İngilizce, zod) metnini göstermez, Türkçe genel metne düşer", () => {
+    const ham = "limit: Too big: expected number to be <=100";
+    const m = hataMesaji(new ApiHatasi(400, "gecersiz_istek", ham, { limit: "Too big" }));
+    expect(m).not.toContain("Too big");
+    expect(m).toMatch(/kabul etmedi/i);
+  });
+
+  it("geçersiz istekte metin alanı sorunluysa kullanıcıya mesaj kurallarını söyler", () => {
+    const ham = "metin: Too big: expected string to have <=8000 characters";
+    const m = hataMesaji(new ApiHatasi(400, "gecersiz_istek", ham, { metin: "Too big" }));
+    expect(m).not.toContain("Too big");
+    expect(m).toMatch(/8000/);
+  });
+
+  it("geçersiz istekte alan bilgisi yoksa da Türkçe genel metin döner", () => {
+    expect(hataMesaji(new ApiHatasi(400, "gecersiz_istek", ""))).toMatch(/kabul etmedi/i);
+  });
 });

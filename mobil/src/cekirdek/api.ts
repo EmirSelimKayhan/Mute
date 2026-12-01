@@ -9,6 +9,7 @@ import {
   type HataKodu,
   HataYanitSema,
   type KullaniciMesajGonderIstek,
+  METIN_AZAMI,
   type Mesaj,
   MesajYanitSema,
   type OkunduIstek,
@@ -185,8 +186,13 @@ export function hataMesaji(e: unknown): string {
         return "Oturumun süresi doldu. Yeniden giriş yap.";
       case "cok_fazla_istek":
         return "Çok fazla istek gönderildi. Biraz sonra tekrar dene.";
+      // Sunucunun metni zod'un İngilizce iletisidir ve sözleşmeye bağlı değildir (ADR 007);
+      // kullanıcıya gösterilmez, hata ayıklama için e.message üzerinde kalır.
       case "gecersiz_istek":
-        return e.message || "İstek geçersiz.";
+        if (e.alanlar && "metin" in e.alanlar) {
+          return `Mesaj kabul edilmedi: boş olamaz ve en fazla ${METIN_AZAMI} karakter olabilir.`;
+        }
+        return "Sunucu bu isteği kabul etmedi. Uygulama sürümü sunucuyla uyumsuz olabilir.";
       case "bulunamadi":
         return "Aranan kayıt bulunamadı.";
       default:
