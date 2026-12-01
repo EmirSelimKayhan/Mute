@@ -37,3 +37,6 @@ mobil/ios/
 .DS_Store
 Thumbs.db
 *.log
+
+# --- Claude Code yerel çalışma alanları (ajan worktree, ayarlar) ---
+.claude/worktrees/

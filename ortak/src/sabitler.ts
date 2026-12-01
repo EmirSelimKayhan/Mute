@@ -3,7 +3,16 @@
  * Bu dosyayı değiştirmek API sözleşmesini değiştirmektir: önce Ada'ya haber verin.
  */
 
-export const AJANLAR = ["sef", "saul", "ada", "mira", "atlas", "murphy", "kerberos", "bulut"] as const;
+export const AJANLAR = [
+  "sef",
+  "saul",
+  "ada",
+  "mira",
+  "atlas",
+  "murphy",
+  "kerberos",
+  "bulut",
+] as const;
 export type Ajan = (typeof AJANLAR)[number];
 
 export const AJAN_GORUNEN_AD: Record<Ajan, string> = {

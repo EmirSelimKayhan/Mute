@@ -15,9 +15,7 @@ const uygulama = new Hono<{ Bindings: Ortam }>().basePath("/v1");
 
 uygulama.get("/saglik", (c) => c.json({ durum: "ok", surum: SURUM }));
 
-uygulama.notFound((c) =>
-  c.json({ hata: { kod: "bulunamadi", mesaj: "uç bulunamadı" } }, 404),
-);
+uygulama.notFound((c) => c.json({ hata: { kod: "bulunamadi", mesaj: "uç bulunamadı" } }, 404));
 
 uygulama.onError((hata, c) => {
   console.error(hata);

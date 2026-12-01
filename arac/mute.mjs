@@ -34,7 +34,12 @@ export function argumanlariAyir(argv) {
     if (a.startsWith("--")) {
       const ad = a.slice(2);
       const sonraki = argv[i + 1];
-      if (sonraki !== undefined && !sonraki.startsWith("--") && ad !== "json" && ad !== "disa-aktar") {
+      if (
+        sonraki !== undefined &&
+        !sonraki.startsWith("--") &&
+        ad !== "json" &&
+        ad !== "disa-aktar"
+      ) {
         sonuc.bayraklar[ad] = sonraki;
         i++;
       } else {
@@ -87,7 +92,8 @@ async function ana() {
   return CIKIS.KULLANIM;
 }
 
-const dogrudanCalisti = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+const dogrudanCalisti =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (dogrudanCalisti) {
   ana().then(
     (kod) => process.exit(kod),

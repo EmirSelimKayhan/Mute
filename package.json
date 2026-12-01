@@ -1,8 +1,15 @@
 {
   "name": "mute",
   "private": true,
-  "workspaces": ["ortak", "sunucu", "mobil", "arac"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "ortak",
+    "sunucu",
+    "mobil",
+    "arac"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
     "lint": "biome check .",
@@ -13,6 +20,10 @@
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",
     "typescript": "^5.6.0",
-    "vitest": "^3.0.0"
+    "vitest": "^4.1.12"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261129.1": true
   }
 }
