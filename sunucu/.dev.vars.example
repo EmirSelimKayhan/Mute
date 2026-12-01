@@ -1,0 +1,6 @@
+# Bu dosyayı .dev.vars adıyla kopyalayın (git dışı) ve doldurun. Gerçek değerleri asla commit'lemeyin.
+YONETIM_ANAHTARI=mute_yonetim_DEGISTIR
+IZINLI_EPOSTA=ornek@example.com
+FIREBASE_PROJE_ID=ornek-proje
+# Servis hesabı JSON'u tek satır olarak:
+FCM_SERVIS_HESABI={}

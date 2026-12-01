@@ -1,0 +1,17 @@
+# Mute API (Cloudflare Workers). Bkz. docs/kararlar/001-backend-cloudflare-workers-d1.md
+# Gizli değerler burada DEĞİL, `wrangler secret put` ile verilir:
+#   YONETIM_ANAHTARI, FCM_SERVIS_HESABI, IZINLI_EPOSTA, FIREBASE_PROJE_ID
+# Yerel geliştirmede bunlar sunucu/.dev.vars dosyasında durur (git dışı; örnek: .dev.vars.example).
+
+name = "mute-sunucu"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mute"
+# Kurulumda `wrangler d1 create mute` çıktısındaki kimlik buraya yazılır (gizli değildir).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
