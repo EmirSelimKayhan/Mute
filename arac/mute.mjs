@@ -2,7 +2,8 @@
 // Mute CLI. Sözleşme: docs/api.md Bölüm 6. Karar: docs/kararlar/004.
 // Bağımlılığı yoktur (Node 20+); Bulut Claude kurulum yapmadan çalıştırabilsin diye @mute/ortak'a bağlı değildir.
 // Kural: anahtar hiçbir koşulda yazdırılmaz; gerekirse yalnızca öneki (ilk 12 karakter) gösterilir.
-// Tek istisna: `yonetim anahtar-uret --disa-aktar`, kullanıcı açıkça istediği için anahtarı bir kez basar.
+// Tek istisna: `yonetim anahtar-uret --disa-aktar`, kullanıcı açıkça istediği için anahtarı bir kez basar;
+// yalnızca stdout etkileşimli terminalse (G6).
 
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -35,6 +36,7 @@ Komutlar:
   yonetim cihaz-iptal <id>
 
 Tipler: ${AJAN_TIPLERI.join(", ")}
+Bekleme süresi (--bekle): 30s, 9m veya 90 (saniye); en az 1 saniye, en fazla 9m. Değersiz --bekle 9m bekler.
 Çıkış kodları: 0 başarılı, 1 kullanım, 2 kimlik, 3 ağ/sunucu, 4 onay beklemesi doldu
 Yapılandırma: MUTE_SUNUCU + MUTE_ANAHTAR ortam değişkenleri, yoksa ~/.mute/anahtarlar.json`;
 
@@ -50,7 +52,11 @@ class IstekHatasi extends Error {
 }
 
 const DEGERSIZ_BAYRAKLAR = new Set(["json", "disa-aktar", "yardim", "help"]);
-const SURE_DESENI = /^\d+(s|m)?$/;
+// `--bekle` rakamla başlayan, boşluksuz değeri süre olarak alır; geçerliliğine sureCoz karar verir.
+// Böylece "1h" gibi hatalı süre metne karışmaz, kullanım hatası olur (B2).
+const SURE_ADAYI = /^\d\S*$/;
+const SURE_BICIMI =
+  "biçim: <sayı>s (saniye), <sayı>m (dakika) veya birimsiz sayı (saniye); en az 1 saniye, en fazla 9m";
 
 /** @param {string[]} argv */
 export function argumanlariAyir(argv) {
@@ -65,7 +71,7 @@ export function argumanlariAyir(argv) {
         sonraki !== undefined &&
         !sonraki.startsWith("--") &&
         !DEGERSIZ_BAYRAKLAR.has(ad) &&
-        (ad !== "bekle" || SURE_DESENI.test(sonraki));
+        (ad !== "bekle" || SURE_ADAYI.test(sonraki));
       if (degerAlir) {
         sonuc.bayraklar[ad] = sonraki;
         i++;
@@ -83,10 +89,10 @@ export function argumanlariAyir(argv) {
 export function sureCoz(deger) {
   if (deger === true) return ONAY_AZAMI_MS;
   const eslesme = String(deger).match(/^(\d+)(s|m)?$/);
-  if (!eslesme) throw new KullanimHatasi(`--bekle süresi anlaşılamadı: ${deger} (ör. 9m, 30s)`);
+  if (!eslesme) throw new KullanimHatasi(`--bekle süresi anlaşılamadı: ${deger} (${SURE_BICIMI})`);
   const ms = Number(eslesme[1]) * (eslesme[2] === "m" ? 60_000 : 1_000);
   if (ms <= 0 || ms > ONAY_AZAMI_MS)
-    throw new KullanimHatasi("--bekle 1 saniye ile 9m arasında olmalı");
+    throw new KullanimHatasi(`--bekle süresi aralık dışında: ${deger} (${SURE_BICIMI})`);
   return ms;
 }
 
@@ -209,7 +215,8 @@ async function tekrarlaIstek(o, yap, yontem, yol, govde) {
 function metinAl(konum) {
   const metin = konum.slice(1).join(" ");
   if (!metin.trim()) throw new KullanimHatasi("metin gerekli");
-  if (Array.from(metin).length > METIN_AZAMI)
+  // UTF-16 kod birimi (string.length): sunucu ve mobille aynı birim (docs/api.md, B1).
+  if (metin.length > METIN_AZAMI)
     throw new KullanimHatasi(`metin en fazla ${METIN_AZAMI} karakter olabilir`);
   return metin;
 }
@@ -274,9 +281,11 @@ const komutlar = {
       o.yaz(
         `Onay isteği gönderildi: ${mesaj.id}. Karar bekleniyor (en fazla ${sure / 1000} sn)...`,
       );
+    // Her turda aralık kadar, son turda kalan süre kadar beklenir; son sorgu süre dolduğu anda
+    // yapılır. Böylece 10 sn'den kısa sürelerde de çıkış 4'ten önce en az bir kez bakılır (B3).
     const son = o.simdi() + sure;
-    while (o.simdi() + ONAY_ARALIGI_MS <= son) {
-      await o.bekle(ONAY_ARALIGI_MS);
+    for (let kalan = sure; kalan > 0; kalan = son - o.simdi()) {
+      await o.bekle(Math.min(ONAY_ARALIGI_MS, kalan));
       let cevaplar;
       try {
         ({
@@ -349,6 +358,13 @@ const komutlar = {
 
     if (alt === "anahtar-uret") {
       const ajan = ajanGerekli();
+      // G6: anahtar yalnızca kullanıcının kendi terminaline basılır. Çıktı yönlendirilmişse veya
+      // komutu bir ajan çalıştırıyorsa (TTY değil) anahtar kayda girmesin diye hiçbir şey yapılmaz.
+      if (bayraklar["disa-aktar"] && !o.etkilesimli) {
+        throw new KullanimHatasi(
+          "--disa-aktar yalnızca etkileşimli terminalde kullanılabilir (çıktı yönlendirilmiş veya terminal değil); anahtar üretilmedi",
+        );
+      }
       // Sunucu eski anahtarı iptal edeceği için önce dosyanın yazılabildiği doğrulanır.
       try {
         dosyaKaydet(yap.dosya);
@@ -421,6 +437,7 @@ const komutlar = {
 /**
  * @typedef {{
  *   env: Record<string, string | undefined>,
+ *   etkilesimli: boolean,
  *   yaz: (s: string) => void,
  *   hataYaz: (s: string) => void,
  *   dosyaYolu: string,
@@ -466,6 +483,7 @@ export function gercekOrtam() {
   const dosyaYolu = join(homedir(), ".mute", "anahtarlar.json");
   return {
     env: process.env,
+    etkilesimli: Boolean(process.stdout.isTTY),
     yaz: (s) => console.log(s),
     hataYaz: (s) => console.error(s),
     dosyaYolu,

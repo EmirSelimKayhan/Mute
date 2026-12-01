@@ -1,14 +1,68 @@
 #!/bin/sh
-# Mute: gizli bilgi taraması. Commit'lenecek değişikliklerde anahtar veya özel anahtar arar.
+# Mute: gizli bilgi taraması. Commit'lenecek değişikliklerde gizli dosya adı ve gizli değer arar.
 # Kurulum: npm install (prepare betiği core.hooksPath ayarlar) veya: git config core.hooksPath .githooks
+# Kural (G2): eşleşen satırın içeriği hiçbir koşulda ekrana basılmaz. Yalnızca dosya, satır numarası
+# ve eşleşen desenin türü yazılır; commit'i bir ajan çalıştırsa da gizli değer kayıtlara girmez.
+# Testler: arac/pre-commit.test.mjs
 
-desen='mute_[a-z]+_[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"private_key"[[:space:]]*:'
+bulundu=0
+sekme=$(printf '\t')
 
-bulunan=$(git diff --cached -U0 --no-color -- . ':(exclude).githooks/pre-commit' | grep '^+' | grep -v '^+++' | grep -En "$desen")
+# 1) Dosya adı (G3). `git add -f` ile eklenen gizli dosyalar ve içeriği diff'te görünmeyen ikili
+#    dosyalar (keystore) burada yakalanır. Liste .gitignore'daki gizli bilgiler bölümüyle aynıdır.
+#    Silme serbesttir (--diff-filter=d), yanlışlıkla girmiş dosya repodan çıkarılabilsin.
+yasakli=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=d | while IFS= read -r yol; do
+  case "${yol##*/}" in
+    .env.example | .dev.vars.example) ;;
+    .env | .env.* | .dev.vars | .dev.vars.* | anahtarlar.json | credentials.json | \
+      google-services.json | GoogleService-Info.plist | service-account*.json | \
+      *-firebase-adminsdk-*.json | *.keystore | *.jks | *.p12 | *.pem | *.key)
+      printf '  %s\n' "$yol"
+      ;;
+  esac
+done)
 
-if [ -n "$bulunan" ]; then
-  echo "HATA: Commit'lenecek değişikliklerde gizli bilgi olabilecek bir satır bulundu:" >&2
-  echo "$bulunan" | sed -E 's/(mute_[a-z]+_)[A-Za-z0-9_-]+/\1***/g' >&2
+if [ -n "$yasakli" ]; then
+  echo "HATA: Gizli bilgi taşıyan dosya commit'lenmek üzere:" >&2
+  printf '%s\n' "$yasakli" >&2
+  echo "Çıkarmak için: git restore --staged <dosya>" >&2
+  bulundu=1
+fi
+
+# 2) İçerik. Eklenen her satır "yol:satır<TAB>içerik" biçimine çevrilir; satır numarası yeni dosyadakidir.
+#    İçerik yalnızca grep'e borulanır, ekrana gitmez. Kancanın kendisi (desenleri içerir) taranmaz.
+eklenen=$(git -c core.quotePath=false diff --cached -U0 --no-color --no-ext-diff --diff-filter=d \
+  -- . ':(exclude).githooks/pre-commit' | awk '
+  /^diff --git / { baslik = 1; next }
+  baslik && /^\+\+\+ / { yol = substr($0, 5); sub(/^b\//, "", yol); next }
+  /^@@ / { baslik = 0; split($3, p, ","); satir = substr(p[1], 2) + 0; next }
+  !baslik && /^\+/ { printf "%s:%d\t%s\n", yol, satir, substr($0, 2); satir++ }
+')
+
+konumlar=""
+tara() { # $1: tür adı, $2: genişletilmiş düzenli ifade (yalnızca içerik kısmında aranır)
+  eslesen=$(printf '%s\n' "$eklenen" | grep -aE -- "^[^${sekme}]*${sekme}.*($2)" | cut -f1)
+  [ -z "$eslesen" ] && return
+  konumlar="${konumlar}$(printf '%s\n' "$eslesen" | sed "s/^/  /; s/\$/  $1/")
+"
+}
+
+if [ -n "$eklenen" ]; then
+  tara "Mute anahtarı" 'mute_[a-z]+_[A-Za-z0-9_-]{20,}'
+  tara "PEM özel anahtar başlığı" '-----BEGIN [A-Z ]*PRIVATE KEY-----'
+  tara "servis hesabı private_key alanı" '"private_key"[[:space:]]*:'
+  tara "Google OAuth belirteci" 'ya29\.[0-9A-Za-z_-]{20,}'
+  tara "JWT" 'eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}'
+  tara "Cloudflare API belirteci" '(CLOUDFLARE_API_TOKEN|CF_API_TOKEN)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9_-]{35,}'
+fi
+
+if [ -n "$konumlar" ]; then
+  echo "HATA: Commit'lenecek değişikliklerde gizli bilgi olabilecek satır bulundu (içerik gösterilmez):" >&2
+  printf '%s' "$konumlar" >&2
+  bulundu=1
+fi
+
+if [ "$bulundu" -ne 0 ]; then
   echo "Anahtarlar ~/.mute/anahtarlar.json veya Worker secret içinde durur, repoya girmez." >&2
   exit 1
 fi

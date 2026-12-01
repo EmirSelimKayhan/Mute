@@ -26,7 +26,7 @@ function mesaj(ek = {}) {
 /**
  * Sahte ortam. `yanitlar`: "YÖNTEM /yol" -> (istek) => { durum, govde } veya dizi (sırayla).
  */
-function ortamKur({ env = {}, dosya, yanitlar = {}, agHatasi = false } = {}) {
+function ortamKur({ env = {}, dosya, yanitlar = {}, agHatasi = false, etkilesimli = false } = {}) {
   const cikti = [];
   const hata = [];
   const istekler = [];
@@ -36,6 +36,7 @@ function ortamKur({ env = {}, dosya, yanitlar = {}, agHatasi = false } = {}) {
   const sayac = {};
   const ortam = {
     env,
+    etkilesimli,
     yaz: (s) => cikti.push(s),
     hataYaz: (s) => hata.push(s),
     dosyaYolu: "/ev/.mute/anahtarlar.json",
@@ -113,6 +114,13 @@ describe("argumanlariAyir", () => {
       bayraklar: { bekle: "5m" },
     });
   });
+
+  it("--bekle rakamla başlayan değeri süre olarak alır, metne katmaz (B2)", () => {
+    expect(argumanlariAyir(["onay", "--bekle", "1h", "soru"])).toEqual({
+      konum: ["onay", "soru"],
+      bayraklar: { bekle: "1h" },
+    });
+  });
 });
 
 describe("sureCoz", () => {
@@ -127,6 +135,13 @@ describe("sureCoz", () => {
     expect(() => sureCoz("10m")).toThrow();
     expect(() => sureCoz("0s")).toThrow();
   });
+
+  it.each(["1h", "1.5m", "5ms", "9M"])(
+    "desteklenmeyen biçim %s birimleri anlatan hatayla reddedilir",
+    (g) => {
+      expect(() => sureCoz(g)).toThrow(/saniye.*dakika.*en fazla 9m/);
+    },
+  );
 });
 
 describe("yapılandırma", () => {
@@ -195,6 +210,29 @@ describe("gonder", () => {
   it("metin yoksa çıkış 1", async () => {
     const o = ortamKur({ dosya: dosyaOrtami });
     expect(await calistir(["gonder", "--ben", "ada"], o.ortam)).toBe(CIKIS.KULLANIM);
+  });
+
+  it("8000 sınırı UTF-16 birimiyle sayılır: 4001 emoji yerelde reddedilir (B1)", async () => {
+    const o = ortamKur({ dosya: dosyaOrtami });
+    expect(await calistir(["gonder", "--ben", "ada", "😀".repeat(4001)], o.ortam)).toBe(
+      CIKIS.KULLANIM,
+    );
+    expect(o.istekler).toHaveLength(0);
+    expect(o.tumCikti()).toContain("8000");
+  });
+
+  it.each([
+    ["4000 emoji", "😀".repeat(4000)],
+    ["8000 ş", "ş".repeat(8000)],
+  ])("8000 UTF-16 birimine kadar gönderilir (%s)", async (_ad, metin) => {
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": ({ govde }) => ({ durum: 201, govde: { mesaj: mesaj(govde) } }),
+      },
+    });
+    expect(await calistir(["gonder", "--ben", "ada", metin], o.ortam)).toBe(CIKIS.TAMAM);
+    expect(o.istekler[0].govde.metin).toBe(metin);
   });
 
   it("geçici sunucu hatasında aynı istemci_id ile tekrar dener", async () => {
@@ -373,6 +411,62 @@ describe("onay", () => {
     );
   });
 
+  it("--bekle 5s süre dolarken bir kez sorgular, sonra çıkış 4 (B3)", async () => {
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": onayIstegi,
+        "GET /v1/ajan/gelen": { govde: { mesajlar: [] } },
+      },
+    });
+    const basla = o.ortam.simdi();
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "5s", "x"], o.ortam)).toBe(
+      CIKIS.ZAMAN_ASIMI,
+    );
+    expect(o.istekler.filter((i) => i.anahtar === "GET /v1/ajan/gelen")).toHaveLength(1);
+    expect(o.ortam.simdi() - basla).toBe(5_000);
+  });
+
+  it("--bekle 5s içinde gelen karar yakalanır (B3)", async () => {
+    const karar = mesaj({
+      id: "01JE7Q8M3K9V0T1X2Y3Z4A5B6E",
+      yon: "kullanicidan",
+      tip: "onay",
+      metin: "",
+      yanit_id: ULID,
+    });
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": onayIstegi,
+        "GET /v1/ajan/gelen": { govde: { mesajlar: [karar] } },
+        "POST /v1/ajan/gelen/alindi": { govde: { guncellenen: 1 } },
+      },
+    });
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "5s", "x"], o.ortam)).toBe(
+      CIKIS.TAMAM,
+    );
+  });
+
+  it("--bekle 12s 10. saniyede ve süre dolduğu anda sorgular (B3)", async () => {
+    const zamanlar = [];
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": onayIstegi,
+        "GET /v1/ajan/gelen": () => {
+          zamanlar.push(o.ortam.simdi());
+          return { govde: { mesajlar: [] } };
+        },
+      },
+    });
+    const basla = o.ortam.simdi();
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "12s", "x"], o.ortam)).toBe(
+      CIKIS.ZAMAN_ASIMI,
+    );
+    expect(zamanlar.map((z) => z - basla)).toEqual([10_000, 12_000]);
+  });
+
   it("beklerken geçici ağ hatası beklemeyi bozmaz", async () => {
     const karar = mesaj({
       id: "01JE7Q8M3K9V0T1X2Y3Z4A5B6E",
@@ -392,6 +486,15 @@ describe("onay", () => {
     expect(await calistir(["onay", "--ben", "ada", "--bekle", "Devam?"], o.ortam)).toBe(
       CIKIS.TAMAM,
     );
+  });
+
+  it("--bekle 1h kullanım hatası verir, mesaj gönderilmez (B2)", async () => {
+    const o = ortamKur({ dosya: dosyaOrtami, yanitlar: { "POST /v1/ajan/mesajlar": onayIstegi } });
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "1h", "süre biçimi"], o.ortam)).toBe(
+      CIKIS.KULLANIM,
+    );
+    expect(o.istekler).toHaveLength(0);
+    expect(o.tumCikti()).toContain("1h");
   });
 
   it("9 dakikadan uzun bekleme reddedilir", async () => {
@@ -457,11 +560,30 @@ describe("yonetim", () => {
     expect(o.tumCikti()).toContain(YENI.slice(0, 12));
   });
 
-  it("--disa-aktar ile anahtar bir kez ekrana basılır", async () => {
-    const o = ortamKur({ dosya: dosyaOrtami, yanitlar: uret });
-    await calistir(["yonetim", "anahtar-uret", "mira", "--disa-aktar"], o.ortam);
+  it("--disa-aktar ile anahtar etkileşimli terminalde bir kez ekrana basılır", async () => {
+    const o = ortamKur({ dosya: dosyaOrtami, yanitlar: uret, etkilesimli: true });
+    expect(await calistir(["yonetim", "anahtar-uret", "mira", "--disa-aktar"], o.ortam)).toBe(
+      CIKIS.TAMAM,
+    );
     expect(o.cikti.join("\n").split(YENI)).toHaveLength(2);
   });
+
+  it.each([
+    ["düz", []],
+    ["--json", ["--json"]],
+  ])(
+    "--disa-aktar çıktı terminal değilse reddedilir, anahtar üretilmez (G6, %s)",
+    async (_ad, ek) => {
+      const o = ortamKur({ dosya: dosyaOrtami, yanitlar: uret, etkilesimli: false });
+      expect(
+        await calistir(["yonetim", "anahtar-uret", "mira", "--disa-aktar", ...ek], o.ortam),
+      ).toBe(CIKIS.KULLANIM);
+      expect(o.istekler).toHaveLength(0);
+      expect(o.yazilanlar).toHaveLength(0);
+      expect(o.tumCikti()).not.toContain(YENI);
+      expect(o.tumCikti()).toMatch(/etkileşimli terminal/);
+    },
+  );
 
   it("ortam değişkenindeki ajan anahtarı yönetim için kullanılmaz", async () => {
     const o = ortamKur({ env: envOrtami, dosya: dosyaOrtami, yanitlar: uret });
