@@ -1,0 +1,95 @@
+# Test raporu: uçtan uca kabul testleri ve CPU ölçümü
+
+Hazırlayan: Murphy (test ve kalite). Tarih: 2026-12-01. Kaynak: `docs/gereksinimler.md` Bölüm 6.
+
+## Nasıl çalıştırıldı
+
+- Sunucu: `sunucu/` altında yerel D1 göçü (`wrangler d1 migrations apply mute --local --persist-to <geçici klasör>`), sonra `npx wrangler dev --persist-to <geçici klasör> --port 8799 --ip 127.0.0.1`. Gerçek Worker kodu, gerçek yerel D1. Taklit yok.
+- İstemci: gerçek `arac/mute.mjs` CLI'si, ayrı süreçte. `USERPROFILE`/`HOME` geçici klasöre çevrildi, gerçek `~/.mute`'a dokunulmadı.
+- Kimlik: yerel test kullanıcısı (`YEREL_TEST_KULLANICI`) ve CLI ile üretilen 8 ajan anahtarı. Gizli değerler yazdırılmadı.
+- Yerelde FCM yok: push yolu çalışıyor ama bildirim gerçekten gönderilmiyor. Telefon gerektiren adımlar aşağıda "Cihazda denenmeli" bölümünde.
+- Dosyalar: `e2e/kabul.e2e.mjs` (`node --test e2e/kabul.e2e.mjs`), `e2e/cpu-olcum.mjs` (`node e2e/cpu-olcum.mjs`; uçtan uca kısım için `MUTE_E2E_SUNUCU` ve `MUTE_E2E_AJAN_ANAHTARI`).
+
+## Sonuç: 35 testten 33'ü geçti, 2'si kaldı
+
+Son çalıştırma (aynı veritabanında üçüncü kez çalıştırıldı, böylece tekrar çalıştırılabilirlik de denendi):
+
+```
+ℹ tests 35
+ℹ suites 9
+ℹ pass 33
+ℹ fail 2
+ℹ duration_ms 39072.15
+✖ --bekle 1h reddedilmeli (çıkış 1), sessizce 9 dakika beklememeli (15016.0533ms)
+✖ --bekle 5s en az bir kez sorgulamadan 'süre doldu' dememeli (136.5817ms)
+```
+
+Kalan iki test gerçek CLI hataları (B2, B3). Çalışma sırasında testin kendisinde iki hata buldum ve düzelttim:
+- `--bekle 1h` testi zaman aşımında CLI sürecini öldürmüyordu. Bu yüzden `node --test` 9 dakika bekledi (ilk çalıştırma 322 sn sürdü). Artık süreç öldürülüyor.
+- K3, `bekleyen` sayısının tam 1 olmasını bekliyordu. Aynı veritabanında ikinci kez çalıştırınca önceki çalıştırmadan kalan mesajlar yüzünden kaldı (3 !== 1). Artık sayı çalıştırma öncesine göre karşılaştırılıyor.
+
+### Kabul kriterleri (sunucu ve CLI tarafı)
+
+| # | Kriter | Sonuç | Kanıt (test adı) |
+|---|---|---|---|
+| 1 | Ajan tek çağrıyla `onay-gerekiyor` gönderir | Geçti (bildirim kısmı cihazda) | K1: tek CLI çağrısı, çıkış 0, ULID yazdırılır, kayıt `onay-gerekiyor`/`ajandan`/karar yok; `--bekle 30s` kararı bekler |
+| 2 | Bildirime dokununca sohbet açılır, mesaj öne çıkar | Sunucu tarafı geçti | K2: sohbet listesinde son mesaj bu onay isteği, okunmamış ≥ 1. Dokunma ve vurgulama cihazda denenmeli |
+| 3 | Reddet + not, mesaj `bekliyor` | Geçti | K3: 201, `alinma: null`, onay isteğinde `karar.tip = red`, `bekleyen` +1 |
+| 4 | Ajan cevabı çeker, `alındı` olur | Geçti | K4: `mute gelen` notu ve `(red -> …)` satırını yazdırır, sonra `alinma` dolu, `bekleyen` 0, ikinci çağrıda "Bekleyen mesaj yok" |
+| 5 | Bulut Claude aynı yolla gönderir | Geçti | `MUTE_SUNUCU` + `MUTE_ANAHTAR` ile `--ben` olmadan gönderim bulut sohbetine düşer; `--ben mira` çıkış 2; anahtar yazdırılmaz |
+| 6 | Geçersiz/iptal anahtar reddedilir, başkası adına gönderilemez | Geçti | Bilinmeyen anahtar 401 `kimlik_yok`; önek değişimi 401; gövdede `ajan: ada` yazan mira mesajı mira sohbetine düşer; yanlış uç 403; yenilenen eski anahtar 401; iptal sonrası CLI çıkış 2 ve hata mesajında yalnızca önek |
+| 7 | Yeniden kurulumda geçmiş eksiksiz | Sunucu tarafı geçti | 3'erli sayfalama tek seferlik listeyle aynı, tekrar yok, ULID sırası yeniden eskiye. Yeniden kurulum cihazda denenmeli |
+| 8 | `ilerleme` sesli bildirim üretmez | Sunucu tarafı geçti | `ilerleme` mesajları 201 ile kaydedilir. Sessiz kanal cihazda denenmeli |
+| 9 | Şef sohbeti: bekliyor -> alındı, en üstte | Sunucu tarafı geçti | Şef'e yazılan mesaj bekliyor; `mute ozet --ben sef --json` 8 ajanı listeler; `mute gelen --ben sef` sonrası alındı; sohbet listesi 8 öğe ve son mesaja göre sıralı. "En üstte sabit" mobil katmanda, cihazda denenmeli |
+| 10 | Aylık maliyet sıfır | Bu testlerin kapsamı dışında | Belge denetimi (`docs/kararlar/`). CPU sınırı aşağıda |
+
+### Ek kurallar (hepsi geçti)
+
+Başka sohbetin onay isteğine, onay isteği olmayan mesaja ve olmayan mesaja karar verilirse 400. İkinci karar 409 `karar_zaten_verildi`. Aynı `istemci_id` tekrarı 200 ve aynı kayıt. Eşzamanlı iki farklı karardan biri 201, öbürü 409 (çift dokunuş). Aynı `istemci_id` ile eşzamanlı 3 ajan isteği tek kayıt üretir (201/200/200). Farklı ajanlarda aynı `istemci_id` çakışmaz. `gelen` durumu değiştirmez ve eskiden yeniye sıralar. `alindi` başka sohbeti ve alınmış mesajı atlar. `alindi` 100 kimliği kabul eder, 101 kimlikte 400. `okundu` `son_id`'yi dahil sayar, ajan verilmezse tümüne uygulanır. Bozuk JSON 400. 64 KB üstü gövde 400. 8000 `ş` kabul, 8001 `ş` 400. Boş metin ve bilinmeyen tip 400. Hatalı sayfalama parametreleri 400. Yalnızca boşluktan oluşan kullanıcı metni 400.
+
+## CPU ölçümü (Workers Free: istek başına 10 ms CPU)
+
+Workers içinde CPU süresi ölçülemez. Bu yüzden en ağır işler Node'da aynı kütüphaneyle (jose 5.10.0, Web Crypto) ölçüldü. Node v26.14.0, bu makine.
+
+```
+Firebase JWT doğrulama (soğuk, JWK içe aktarma dahil) ilk(duvar)   3.37 ms  ort. CPU  0.116 ms
+Firebase JWT doğrulama (sıcak, anahtar önbellekte)   ilk(duvar)   0.20 ms  ort. CPU  0.069 ms
+FCM OAuth: importPKCS8 + RS256 imza (ilk push)       ilk(duvar)   1.81 ms  ort. CPU  0.635 ms
+Ajan anahtarı SHA-256 özeti                          ilk(duvar)   7.28 ms  ort. CPU  0.022 ms
+
+Uçtan uca duvar saati (wrangler dev; D1 G/Ç ve yerel ağ dahil, CPU için üst sınır):
+GET /ajan/ben                                        medyan    7.1 ms   p90   10.3 ms
+POST /ajan/mesajlar (bilgi, push yolu)               medyan   13.0 ms   p90   14.9 ms
+GET /ajan/gelen                                      medyan    8.3 ms   p90   12.6 ms
+```
+
+Değerlendirme:
+- İstek başına en pahalı CPU işi, ilk push'taki PKCS8 içe aktarma ve RS256 imzası: ortalama yaklaşık 0,6 ms, ilk çağrıda duvar saatiyle 1,8 ms. JWT doğrulama 0,1 ms civarında. Bunlar 10 ms sınırının çok altında.
+- SHA-256'nın ilk çağrısındaki 7,28 ms, Node'un Web Crypto'yu ilk kez başlatma maliyeti. Ortalamada 0,02 ms.
+- Uçtan uca duvar saati 7 ile 15 ms arasında. Bu süre D1 G/Ç beklemesini ve miniflare yükünü de içerir. Workers'ın CPU sınırına G/Ç beklemesi sayılmaz. Yani bu değerler sınırı aştığımızı göstermez, yalnızca üst sınırdır.
+- Sonuç: normal isteklerin 10 ms CPU sınırının rahatça altında kalması beklenir, tahmini pay 10 kattan fazla. Bu yine de bir mertebe tahmini: workerd BoringSSL kullanır ve Cloudflare donanımı farklıdır. Yayından sonra Cloudflare panosundaki "CPU time" metriğiyle (veya `wrangler tail`) doğrulanmalı. Bu madde aşağıdaki cihaz/yayın listesinde de var.
+
+## Bulgular
+
+| Kod | Önem | Bulgu | Sahibi |
+|---|---|---|---|
+| B1 | Düşük | **8000 sınırı farklı birimlerle sayılıyor.** CLI kod noktası sayıyor (`arac/mute.mjs:212`, `Array.from(metin).length`). Sunucu ise UTF-16 birimi sayıyor (`ortak/src/semalar.ts`, `z.string().max(METIN_AZAMI)`). 8000 emoji (16000 UTF-16 birimi) CLI'nin yerel kontrolünü geçiyor ve sunucuda 400 alıyor (CLI çıkış 1). Mobildeki `TextInput maxLength` UTF-16 saydığı için sunucuyla tutarlı. Veri kaybı yok, kullanıcı yalnızca sunucudan hata görüyor. Sözleşme (`docs/api.md`) "karakter" diyor ama birimi tanımlamıyor. | Ada (birimi sözleşmede tanımla), sonra Atlas (CLI'yi aynı birime çek) |
+| B2 | Orta | **`--bekle 1h` sessizce 9 dakika bekliyor ve "1h" mesaja karışıyor.** Kök neden: `argumanlariAyir`, `--bekle`nin değerini yalnızca `SURE_DESENI = /^\d+(s\|m)?$/` (`arac/mute.mjs:53`) eşleşirse alıyor. `1h` eşleşmediği için `--bekle` değersiz bayrak sayılıyor (`true` = 9 dk) ve `1h` metne konum argümanı olarak ekleniyor. Kanıt: sunucuda `onay-gerekiyor` metni `"1h süre biçimi"` olarak kayıtlı; test 15 sn'de bitmiyor. Beklenen davranış: `--bekle` ile başlayıp desene uymayan değer kullanım hatası (çıkış 1) vermeli, mesaj gönderilmemeli. `--bekle 10m` zaten doğru biçimde reddediliyor. | Atlas |
+| B3 | Orta | **`--bekle` 10 sn'den kısaysa hiç sorgulamadan "süre doldu" diyor.** `onay` döngüsünün koşulu `while (o.simdi() + ONAY_ARALIGI_MS <= son)` (`ONAY_ARALIGI_MS = 10_000`). `--bekle 5s` ile döngüye hiç girilmiyor ve CLI 131 ms içinde çıkış 4 veriyor. Aynı koşul yüzünden `--bekle 12s` yalnızca bir kez (10. sn'de) sorgulanıyor ve kalan 2 sn boşa gidiyor. Ajan "kullanıcı cevap vermedi" sanar, ama aslında hiç bakılmamıştır. Beklenen davranış: süre sonunda en az bir son sorgu yapılmalı (son bekleme `min(aralık, kalan)` olmalı) ya da 10 sn altı süreler reddedilmeli. | Atlas |
+| T1 | Bilgi (düzeltildi) | Test hatası: `--bekle 1h` testi zaman aşımında CLI sürecini öldürmüyordu ve test koşusu 9 dakika takılıyordu. | Murphy (düzeltildi) |
+| T2 | Bilgi (düzeltildi) | Test hatası: K3, `bekleyen` için mutlak değer bekliyordu ve aynı veritabanında tekrar çalışınca kalıyordu. | Murphy (düzeltildi) |
+
+Mira'ya giden bulgu yok: mobil uygulama bu testlerin kapsamında değil. Cihaz denemeleri aşağıda.
+
+## Cihazda denenmesi gerekenler (APK + gerçek Firebase/FCM)
+
+1. K1: Uygulama tamamen kapalıyken (son uygulamalardan kaydırılmış) `mute onay --ben ada "..."` ile bildirimin 10 sn içinde düşmesi. Süre kronometreyle ölçülmeli, en az 5 deneme yapılmalı. Ayrıca pil tasarrufu ve "Rahatsız etmeyin" açıkken de denenmeli.
+2. K1: Bildirim başlığının "Ada · Onay gerekiyor" olması ve gövdenin metnin ilk 200 karakteri olması (emoji ve Türkçe karakterle).
+3. K2: Bildirime dokununca ada sohbetinin açılması, mesajın vurgulu olması ve Onayla/Reddet düğmelerinin görünmesi. Uygulama hem kapalıyken hem arka plandayken denenmeli.
+4. K3: Reddet, not yaz, gönder. Mesajın "bekliyor" görünmesi. Düğmeye iki kez hızlı dokunulduğunda tek karar oluşması ve ikincinin anlaşılır bir hata vermesi (sunucu 409 veriyor).
+5. K4: Ajan `mute gelen` çalıştırınca ekrandaki durumun "alındı"ya geçmesi (yenileme gerekip gerekmediği de not edilmeli).
+6. K7: Uygulamayı silip yeniden kurmak, giriş yapmak ve 50'den fazla mesajlı bir sohbette geçmişin eksiksiz ve sıralı gelmesi (sayfalama sınırını aşmak için).
+7. K8: `ilerleme` mesajlarının ses ve titreşim üretmemesi; `onay-gerekiyor` mesajlarının ses üretmesi. Android bildirim kanalı ayarlarından da kontrol edilmeli.
+8. K9: Şef sohbetinin, başka ajanlardan daha yeni mesaj gelse bile listede en üstte kalması.
+9. Kenar durumlar: Uçak modunda mesaj yazıp interneti açmak (tekrar koruması ile çift kayıt oluşmamalı). 8000 karakterlik yapıştırma. Küçük ekran ve büyük yazı tipi. Koyu tema.
+10. Yayından sonra: Cloudflare panosunda istek başına CPU süresi (p50/p99), 10 ms sınırıyla karşılaştırılmalı. İlk push isteği (soğuk izolat) ayrıca incelenmeli.
