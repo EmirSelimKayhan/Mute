@@ -92,4 +92,8 @@ Mira'ya giden bulgu yok: mobil uygulama bu testlerin kapsamında değil. Cihaz d
 7. K8: `ilerleme` mesajlarının ses ve titreşim üretmemesi; `onay-gerekiyor` mesajlarının ses üretmesi. Android bildirim kanalı ayarlarından da kontrol edilmeli.
 8. K9: Şef sohbetinin, başka ajanlardan daha yeni mesaj gelse bile listede en üstte kalması.
 9. Kenar durumlar: Uçak modunda mesaj yazıp interneti açmak (tekrar koruması ile çift kayıt oluşmamalı). 8000 karakterlik yapıştırma. Küçük ekran ve büyük yazı tipi. Koyu tema.
-10. Yayından sonra: Cloudflare panosunda istek başına CPU süresi (p50/p99), 10 ms sınırıyla karşılaştırılmalı. İlk push isteği (soğuk izolat) ayrıca incelenmeli.
+10. G1 (feature/mira-duzeltmeler): `.env` olmadan alınan sürüm derlemesinde (`expo run:android --variant release`) giriş ekranında "sunucu adresi tanımlı değil" hatası görünmeli, "Google ile giriş yap" düğmesi kapalı olmalı, sahte verilere girilememeli. Debug derlemesinde sahte mod çalışmaya devam etmeli. (`expo config` tarafı yerelde doğrulandı: preview/production eksik yapılandırmada çıkış 1, development/profilsiz yalnızca uyarı.)
+11. G4: Telefon PIN veya desenle kilitliyken bildirim içeriği görünmemeli. Üç kanalda da denenmeli (onemli, normal, sessiz). Önce uygulama kaldırılıp yeniden kurulmalı ya da verileri temizlenmeli, çünkü Android kanal ayarını sonradan değiştirmez.
+12. G5: `adb shell dumpsys package com.mute.uygulama | findstr ALLOW_BACKUP` çıktısında bayrak olmamalı. (Çözümlenmiş yapılandırmada `allowBackup: false` doğrulandı.)
+13. `gecersiz_istek`: Sunucu 400 döndüğünde ekranda İngilizce zod metni görünmemeli. `alanlar.metin` varsa "Mesaj kabul edilmedi: boş olamaz ve en fazla 8000 karakter olabilir." çıkmalı, yoksa genel Türkçe metin çıkmalı.
+14. Yayından sonra: Cloudflare panosunda istek başına CPU süresi (p50/p99), 10 ms sınırıyla karşılaştırılmalı. İlk push isteği (soğuk izolat) ayrıca incelenmeli.
