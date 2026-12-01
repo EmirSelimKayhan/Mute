@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { httpApi, type MuteApi } from "../cekirdek/api";
+import { httpApi, kapaliApi, type MuteApi } from "../cekirdek/api";
 import { type CalismaModu, calismaModu } from "../cekirdek/mod";
 import { sahteApi } from "../cekirdek/sahte-api";
 import {
@@ -117,6 +117,7 @@ export function UygulamaSaglayici({ children }: { children: ReactNode }) {
         },
       });
     }
+    if (MOD.tur === "hata") return kapaliApi(MOD.mesaj);
     return sahteApi({ gecikme: 350 });
   }, []);
 

@@ -47,6 +47,30 @@ export class ApiHatasi extends Error {
   }
 }
 
+/** Uygulama yapılandırılmadan derlenmiş (ör. sürümde sunucu adresi yok). Mesaj ekranda gösterilir. */
+export class YapilandirmaHatasi extends Error {
+  constructor(mesaj: string) {
+    super(mesaj);
+    this.name = "YapilandirmaHatasi";
+  }
+}
+
+/**
+ * Yapılandırma hatasında kullanılan API: her çağrı reddedilir. Sahte veriye düşmek yerine
+ * kapalı kalır (docs/guvenlik.md G1).
+ */
+export function kapaliApi(mesaj: string): MuteApi {
+  const reddet = () => Promise.reject(new YapilandirmaHatasi(mesaj));
+  return {
+    sohbetler: reddet,
+    mesajlar: reddet,
+    gonder: reddet,
+    okundu: reddet,
+    cihazKaydet: reddet,
+    cihazSil: reddet,
+  };
+}
+
 export class AgHatasi extends Error {
   constructor(mesaj: string) {
     super(mesaj);
@@ -175,6 +199,7 @@ export async function tekrarliGonder(
 
 /** Kullanıcıya gösterilecek kısa, ne yapacağını söyleyen hata metni. */
 export function hataMesaji(e: unknown): string {
+  if (e instanceof YapilandirmaHatasi) return e.message;
   if (e instanceof AgHatasi) return "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.";
   if (e instanceof ApiHatasi) {
     switch (e.kod) {
