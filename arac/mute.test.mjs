@@ -113,6 +113,13 @@ describe("argumanlariAyir", () => {
       bayraklar: { bekle: "5m" },
     });
   });
+
+  it("--bekle rakamla başlayan değeri süre olarak alır, metne katmaz (B2)", () => {
+    expect(argumanlariAyir(["onay", "--bekle", "1h", "soru"])).toEqual({
+      konum: ["onay", "soru"],
+      bayraklar: { bekle: "1h" },
+    });
+  });
 });
 
 describe("sureCoz", () => {
@@ -126,6 +133,10 @@ describe("sureCoz", () => {
   it("9 dakikadan uzun veya bozuk süre reddedilir", () => {
     expect(() => sureCoz("10m")).toThrow();
     expect(() => sureCoz("0s")).toThrow();
+  });
+
+  it.each(["1h", "1.5m", "5ms", "9M"])("desteklenmeyen biçim %s birimleri anlatan hatayla reddedilir", (g) => {
+    expect(() => sureCoz(g)).toThrow(/saniye.*dakika.*en fazla 9m/);
   });
 });
 
@@ -392,6 +403,15 @@ describe("onay", () => {
     expect(await calistir(["onay", "--ben", "ada", "--bekle", "Devam?"], o.ortam)).toBe(
       CIKIS.TAMAM,
     );
+  });
+
+  it("--bekle 1h kullanım hatası verir, mesaj gönderilmez (B2)", async () => {
+    const o = ortamKur({ dosya: dosyaOrtami, yanitlar: { "POST /v1/ajan/mesajlar": onayIstegi } });
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "1h", "süre biçimi"], o.ortam)).toBe(
+      CIKIS.KULLANIM,
+    );
+    expect(o.istekler).toHaveLength(0);
+    expect(o.tumCikti()).toContain("1h");
   });
 
   it("9 dakikadan uzun bekleme reddedilir", async () => {
