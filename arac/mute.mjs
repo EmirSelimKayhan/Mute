@@ -2,7 +2,8 @@
 // Mute CLI. Sözleşme: docs/api.md Bölüm 6. Karar: docs/kararlar/004.
 // Bağımlılığı yoktur (Node 20+); Bulut Claude kurulum yapmadan çalıştırabilsin diye @mute/ortak'a bağlı değildir.
 // Kural: anahtar hiçbir koşulda yazdırılmaz; gerekirse yalnızca öneki (ilk 12 karakter) gösterilir.
-// Tek istisna: `yonetim anahtar-uret --disa-aktar`, kullanıcı açıkça istediği için anahtarı bir kez basar.
+// Tek istisna: `yonetim anahtar-uret --disa-aktar`, kullanıcı açıkça istediği için anahtarı bir kez basar;
+// yalnızca stdout etkileşimli terminalse (G6).
 
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -357,6 +358,13 @@ const komutlar = {
 
     if (alt === "anahtar-uret") {
       const ajan = ajanGerekli();
+      // G6: anahtar yalnızca kullanıcının kendi terminaline basılır. Çıktı yönlendirilmişse veya
+      // komutu bir ajan çalıştırıyorsa (TTY değil) anahtar kayda girmesin diye hiçbir şey yapılmaz.
+      if (bayraklar["disa-aktar"] && !o.etkilesimli) {
+        throw new KullanimHatasi(
+          "--disa-aktar yalnızca etkileşimli terminalde kullanılabilir (çıktı yönlendirilmiş veya terminal değil); anahtar üretilmedi",
+        );
+      }
       // Sunucu eski anahtarı iptal edeceği için önce dosyanın yazılabildiği doğrulanır.
       try {
         dosyaKaydet(yap.dosya);
@@ -429,6 +437,7 @@ const komutlar = {
 /**
  * @typedef {{
  *   env: Record<string, string | undefined>,
+ *   etkilesimli: boolean,
  *   yaz: (s: string) => void,
  *   hataYaz: (s: string) => void,
  *   dosyaYolu: string,
@@ -474,6 +483,7 @@ export function gercekOrtam() {
   const dosyaYolu = join(homedir(), ".mute", "anahtarlar.json");
   return {
     env: process.env,
+    etkilesimli: Boolean(process.stdout.isTTY),
     yaz: (s) => console.log(s),
     hataYaz: (s) => console.error(s),
     dosyaYolu,

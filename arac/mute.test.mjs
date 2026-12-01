@@ -26,7 +26,7 @@ function mesaj(ek = {}) {
 /**
  * Sahte ortam. `yanitlar`: "YÖNTEM /yol" -> (istek) => { durum, govde } veya dizi (sırayla).
  */
-function ortamKur({ env = {}, dosya, yanitlar = {}, agHatasi = false } = {}) {
+function ortamKur({ env = {}, dosya, yanitlar = {}, agHatasi = false, etkilesimli = false } = {}) {
   const cikti = [];
   const hata = [];
   const istekler = [];
@@ -36,6 +36,7 @@ function ortamKur({ env = {}, dosya, yanitlar = {}, agHatasi = false } = {}) {
   const sayac = {};
   const ortam = {
     env,
+    etkilesimli,
     yaz: (s) => cikti.push(s),
     hataYaz: (s) => hata.push(s),
     dosyaYolu: "/ev/.mute/anahtarlar.json",
@@ -559,11 +560,30 @@ describe("yonetim", () => {
     expect(o.tumCikti()).toContain(YENI.slice(0, 12));
   });
 
-  it("--disa-aktar ile anahtar bir kez ekrana basılır", async () => {
-    const o = ortamKur({ dosya: dosyaOrtami, yanitlar: uret });
-    await calistir(["yonetim", "anahtar-uret", "mira", "--disa-aktar"], o.ortam);
+  it("--disa-aktar ile anahtar etkileşimli terminalde bir kez ekrana basılır", async () => {
+    const o = ortamKur({ dosya: dosyaOrtami, yanitlar: uret, etkilesimli: true });
+    expect(await calistir(["yonetim", "anahtar-uret", "mira", "--disa-aktar"], o.ortam)).toBe(
+      CIKIS.TAMAM,
+    );
     expect(o.cikti.join("\n").split(YENI)).toHaveLength(2);
   });
+
+  it.each([
+    ["düz", []],
+    ["--json", ["--json"]],
+  ])(
+    "--disa-aktar çıktı terminal değilse reddedilir, anahtar üretilmez (G6, %s)",
+    async (_ad, ek) => {
+      const o = ortamKur({ dosya: dosyaOrtami, yanitlar: uret, etkilesimli: false });
+      expect(
+        await calistir(["yonetim", "anahtar-uret", "mira", "--disa-aktar", ...ek], o.ortam),
+      ).toBe(CIKIS.KULLANIM);
+      expect(o.istekler).toHaveLength(0);
+      expect(o.yazilanlar).toHaveLength(0);
+      expect(o.tumCikti()).not.toContain(YENI);
+      expect(o.tumCikti()).toMatch(/etkileşimli terminal/);
+    },
+  );
 
   it("ortam değişkenindeki ajan anahtarı yönetim için kullanılmaz", async () => {
     const o = ortamKur({ env: envOrtami, dosya: dosyaOrtami, yanitlar: uret });
