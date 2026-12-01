@@ -18,8 +18,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const KOK = join(dirname(fileURLToPath(import.meta.url)), "..");
 const gerekli = createRequire(join(KOK, "sunucu", "package.json"));
 const jose = await import(pathToFileURL(gerekli.resolve("jose")).href);
-const { createLocalJWKSet, exportJWK, exportPKCS8, generateKeyPair, importPKCS8, jwtVerify, SignJWT } =
-  jose;
+const {
+  createLocalJWKSet,
+  exportJWK,
+  exportPKCS8,
+  generateKeyPair,
+  importPKCS8,
+  jwtVerify,
+  SignJWT,
+} = jose;
 
 // Not: Windows'ta process.cpuUsage() ~15,6 ms adımla ilerler; tek çağrı bununla ölçülemez.
 // Bu yüzden ilk (soğuk) çağrı duvar saatiyle (üst sınır), ortalama ise uzun bir döngünün toplam
@@ -54,38 +61,58 @@ const token = await new SignJWT({ email: "a@b.c", email_verified: true, auth_tim
   .setIssuedAt(simdi)
   .setExpirationTime(simdi + 3600)
   .sign(firebase.privateKey);
-const dogrulamaSecenek = { issuer: "https://securetoken.google.com/p", audience: "p", algorithms: ["RS256"] };
+const dogrulamaSecenek = {
+  issuer: "https://securetoken.google.com/p",
+  audience: "p",
+  algorithms: ["RS256"],
+};
 
 // Soğuk: her seferinde yeni JWKS kümesi (izolat yeni başladı, JWK içe aktarılır + doğrulanır).
-await olc("Firebase JWT doğrulama (soğuk, JWK içe aktarma dahil)", async () => {
-  await jwtVerify(token, createLocalJWKSet({ keys: [jwk] }), dogrulamaSecenek);
-}, 5000);
+await olc(
+  "Firebase JWT doğrulama (soğuk, JWK içe aktarma dahil)",
+  async () => {
+    await jwtVerify(token, createLocalJWKSet({ keys: [jwk] }), dogrulamaSecenek);
+  },
+  5000,
+);
 // Sıcak: aynı küme (createRemoteJWKSet izolat içinde önbelleğe alır).
 const kume = createLocalJWKSet({ keys: [jwk] });
-await olc("Firebase JWT doğrulama (sıcak, anahtar önbellekte)", async () => {
-  await jwtVerify(token, kume, dogrulamaSecenek);
-}, 5000);
+await olc(
+  "Firebase JWT doğrulama (sıcak, anahtar önbellekte)",
+  async () => {
+    await jwtVerify(token, kume, dogrulamaSecenek);
+  },
+  5000,
+);
 
 // --- İlk push: servis hesabı PKCS8 içe aktarma + RS256 JWT imzası ---
 const servis = await generateKeyPair("RS256", { extractable: true });
 const pem = await exportPKCS8(servis.privateKey);
-await olc("FCM OAuth: importPKCS8 + RS256 imza (ilk push)", async () => {
-  const anahtar = await importPKCS8(pem, "RS256");
-  await new SignJWT({ scope: "https://www.googleapis.com/auth/firebase.messaging" })
-    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-    .setIssuer("x@y.iam.gserviceaccount.com")
-    .setSubject("x@y.iam.gserviceaccount.com")
-    .setAudience("https://oauth2.googleapis.com/token")
-    .setIssuedAt(simdi)
-    .setExpirationTime(simdi + 3600)
-    .sign(anahtar);
-}, 1500);
+await olc(
+  "FCM OAuth: importPKCS8 + RS256 imza (ilk push)",
+  async () => {
+    const anahtar = await importPKCS8(pem, "RS256");
+    await new SignJWT({ scope: "https://www.googleapis.com/auth/firebase.messaging" })
+      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
+      .setIssuer("x@y.iam.gserviceaccount.com")
+      .setSubject("x@y.iam.gserviceaccount.com")
+      .setAudience("https://oauth2.googleapis.com/token")
+      .setIssuedAt(simdi)
+      .setExpirationTime(simdi + 3600)
+      .sign(anahtar);
+  },
+  1500,
+);
 
 // --- Ajan anahtarı SHA-256 özeti (her ajan isteği) ---
 const ajanAnahtari = `mute_ada_${"A".repeat(43)}`;
-await olc("Ajan anahtarı SHA-256 özeti", async () => {
-  await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(ajanAnahtari));
-}, 20000);
+await olc(
+  "Ajan anahtarı SHA-256 özeti",
+  async () => {
+    await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(ajanAnahtari));
+  },
+  20000,
+);
 
 // --- Uçtan uca duvar saati (üst sınır) ---
 const SUNUCU = process.env.MUTE_E2E_SUNUCU;
@@ -93,7 +120,11 @@ if (SUNUCU && process.env.MUTE_E2E_AJAN_ANAHTARI) {
   console.log(`\nUçtan uca duvar saati (${SUNUCU}; D1 G/Ç ve yerel ağ dahil, CPU için üst sınır):`);
   const yollar = [
     ["GET /ajan/ben", "/v1/ajan/ben", undefined],
-    ["POST /ajan/mesajlar (bilgi, push yolu)", "/v1/ajan/mesajlar", { tip: "bilgi", metin: "cpu ölçümü" }],
+    [
+      "POST /ajan/mesajlar (bilgi, push yolu)",
+      "/v1/ajan/mesajlar",
+      { tip: "bilgi", metin: "cpu ölçümü" },
+    ],
     ["GET /ajan/gelen", "/v1/ajan/gelen", undefined],
   ];
   for (const [ad, yol, govde] of yollar) {
@@ -112,7 +143,8 @@ if (SUNUCU && process.env.MUTE_E2E_AJAN_ANAHTARI) {
       sureler.push(performance.now() - t0);
     }
     sureler.sort((a, b) => a - b);
-    const p = (q) => sureler[Math.min(sureler.length - 1, Math.floor(q * sureler.length))].toFixed(1);
+    const p = (q) =>
+      sureler[Math.min(sureler.length - 1, Math.floor(q * sureler.length))].toFixed(1);
     console.log(`${ad.padEnd(52)} medyan ${p(0.5).padStart(6)} ms   p90 ${p(0.9).padStart(6)} ms`);
   }
 }

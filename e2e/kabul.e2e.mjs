@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -150,7 +150,9 @@ describe("Kriter 1-4: onay isteği, red notu, bekliyor -> alındı", () => {
   let onayId;
 
   it("K1: ajan tek CLI çağrısıyla onay-gerekiyor gönderir (çıkış 0)", async () => {
-    const s = await cli(["onay", "--ben", "ada", "D1 yerine KV kullanılsın mı? ğüşiöç"], { ev: EV });
+    const s = await cli(["onay", "--ben", "ada", "D1 yerine KV kullanılsın mı? ğüşiöç"], {
+      ev: EV,
+    });
     assert.equal(s.kod, 0, s.hata);
     onayId = s.cikti.match(/[0-9A-HJKMNP-TV-Z]{26}/)?.[0];
     assert.ok(onayId, `kimlik yazdırılmadı: ${s.cikti}`);
@@ -399,7 +401,10 @@ describe("Kriter 9: Şef sohbeti", () => {
     const mesajli = liste.filter((s) => s.son_mesaj);
     const idler = mesajli.map((s) => s.son_mesaj.id);
     assert.deepEqual(idler, [...idler].sort().reverse());
-    assert.ok(liste.slice(0, mesajli.length).every((s) => s.son_mesaj), "mesajsızlar sonda olmalı");
+    assert.ok(
+      liste.slice(0, mesajli.length).every((s) => s.son_mesaj),
+      "mesajsızlar sonda olmalı",
+    );
     const okunmamis = liste.reduce((t, s) => t + s.okunmamis, 0);
     assert.equal(r.veri.toplam_okunmamis, okunmamis);
     // Not: Şef'in en üstte sabit durması mobil katmanda (mobil/src/cekirdek/sohbet.ts) yapılır.
@@ -419,7 +424,12 @@ describe("Kurallar: karar, tekrar koruması, kuyruk, okundu", () => {
 
   it("başka sohbetteki onay isteğine karar 400; onay-gerekiyor olmayana 400; olmayana 400", async () => {
     const istek = await onayIstegi("ada");
-    const baska = await kullaniciYazar({ ajan: "mira", tip: "onay", metin: "", yanit_id: istek.id });
+    const baska = await kullaniciYazar({
+      ajan: "mira",
+      tip: "onay",
+      metin: "",
+      yanit_id: istek.id,
+    });
     assert.equal(baska.durum, 400);
     const bilgi = await api("/ajan/mesajlar", {
       token: anahtarlar.ada,
@@ -522,7 +532,10 @@ describe("Kurallar: karar, tekrar koruması, kuyruk, okundu", () => {
   });
 
   it("alindi: 100 kimlik kabul, 101 kimlik 400", async () => {
-    const yuz = Array.from({ length: 100 }, (_, i) => `01JE7Q8M3K9V0T1X2Y3Z4A${String(i).padStart(4, "0")}`);
+    const yuz = Array.from(
+      { length: 100 },
+      (_, i) => `01JE7Q8M3K9V0T1X2Y3Z4A${String(i).padStart(4, "0")}`,
+    );
     const r100 = await api("/ajan/gelen/alindi", {
       token: anahtarlar.ada,
       govde: { idler: yuz },
