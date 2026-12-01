@@ -26,10 +26,13 @@ import {
 import { firebaseKimlik, type Kimlik, type Kullanici, sahteKimlik } from "./kimlik";
 
 // Expo yalnızca doğrudan `process.env.EXPO_PUBLIC_*` erişimlerini derleme anında gömer.
-export const MOD: CalismaModu = calismaModu({
-  EXPO_PUBLIC_API_ADRESI: process.env.EXPO_PUBLIC_API_ADRESI,
-  EXPO_PUBLIC_GOOGLE_WEB_ISTEMCI_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_ISTEMCI_ID,
-});
+export const MOD: CalismaModu = calismaModu(
+  {
+    EXPO_PUBLIC_API_ADRESI: process.env.EXPO_PUBLIC_API_ADRESI,
+    EXPO_PUBLIC_GOOGLE_WEB_ISTEMCI_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_ISTEMCI_ID,
+  },
+  { gelistirme: __DEV__ },
+);
 
 export type PushDurumu =
   | { tur: "bekliyor" }
@@ -75,6 +78,11 @@ export function UygulamaSaglayici({ children }: { children: ReactNode }) {
   useEffect(() => {
     let iptal = false;
     const yukle = async () => {
+      // Yapılandırma hatasında sahte kimliğe düşülmez: giriş kapalı kalır, hata ekranda görünür.
+      if (MOD.tur === "hata") {
+        setKimlikHatasi(MOD.mesaj);
+        return;
+      }
       try {
         const k =
           MOD.tur === "gercek" ? await firebaseKimlik(MOD.googleWebIstemciId) : sahteKimlik();

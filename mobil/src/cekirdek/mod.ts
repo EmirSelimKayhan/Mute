@@ -10,9 +10,22 @@ export type CalismaModu =
 const OZEL_AG =
   /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?(\/|$)/;
 
-export function calismaModu(ortam: Record<string, string | undefined>): CalismaModu {
+/**
+ * Sahte mod yalnızca geliştirme derlemesinde (`__DEV__`) açılır. Sürüm derlemesinde adres yoksa
+ * uygulama sessizce örnek verilerle çalışmaz, hata gösterir (docs/guvenlik.md G1).
+ */
+export function calismaModu(
+  ortam: Record<string, string | undefined>,
+  secenek: { gelistirme: boolean },
+): CalismaModu {
   const adres = ortam.EXPO_PUBLIC_API_ADRESI?.trim() ?? "";
-  if (adres === "") return { tur: "sahte" };
+  if (adres === "") {
+    if (secenek.gelistirme) return { tur: "sahte" };
+    return {
+      tur: "hata",
+      mesaj: "Bu derlemede sunucu adresi tanımlı değil. Uygulama yapılandırılmadan derlenmiş.",
+    };
+  }
   if (!adres.startsWith("https://") && !OZEL_AG.test(adres)) {
     return {
       tur: "hata",
