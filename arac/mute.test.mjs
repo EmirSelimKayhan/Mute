@@ -211,6 +211,29 @@ describe("gonder", () => {
     expect(await calistir(["gonder", "--ben", "ada"], o.ortam)).toBe(CIKIS.KULLANIM);
   });
 
+  it("8000 sınırı UTF-16 birimiyle sayılır: 4001 emoji yerelde reddedilir (B1)", async () => {
+    const o = ortamKur({ dosya: dosyaOrtami });
+    expect(await calistir(["gonder", "--ben", "ada", "😀".repeat(4001)], o.ortam)).toBe(
+      CIKIS.KULLANIM,
+    );
+    expect(o.istekler).toHaveLength(0);
+    expect(o.tumCikti()).toContain("8000");
+  });
+
+  it.each([
+    ["4000 emoji", "😀".repeat(4000)],
+    ["8000 ş", "ş".repeat(8000)],
+  ])("8000 UTF-16 birimine kadar gönderilir (%s)", async (_ad, metin) => {
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": ({ govde }) => ({ durum: 201, govde: { mesaj: mesaj(govde) } }),
+      },
+    });
+    expect(await calistir(["gonder", "--ben", "ada", metin], o.ortam)).toBe(CIKIS.TAMAM);
+    expect(o.istekler[0].govde.metin).toBe(metin);
+  });
+
   it("geçici sunucu hatasında aynı istemci_id ile tekrar dener", async () => {
     const o = ortamKur({
       dosya: dosyaOrtami,

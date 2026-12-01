@@ -214,7 +214,8 @@ async function tekrarlaIstek(o, yap, yontem, yol, govde) {
 function metinAl(konum) {
   const metin = konum.slice(1).join(" ");
   if (!metin.trim()) throw new KullanimHatasi("metin gerekli");
-  if (Array.from(metin).length > METIN_AZAMI)
+  // UTF-16 kod birimi (string.length): sunucu ve mobille aynı birim (docs/api.md, B1).
+  if (metin.length > METIN_AZAMI)
     throw new KullanimHatasi(`metin en fazla ${METIN_AZAMI} karakter olabilir`);
   return metin;
 }
