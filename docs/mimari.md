@@ -32,6 +32,33 @@ Sahibi: Ada (mimar). Tarih: 2026-12-01. Dayanak: `docs/gereksinimler.md` v2.
 
 Tahmini aylık maliyet: **0 TL**. Hiçbir servis kredi kartı istemez ve sınır aşıldığında ücretlendirmez, durur. (Sınır değerleri 2026-12 itibarıyla Atlas tarafından kurulumdan önce resmi sayfalardan tekrar doğrulanacak ve ADR'ye kaynakla yazılacak; kabul kriteri 9.)
 
+### Uyku ve 10 saniye kriteri (Saul'un notu)
+
+Kabul kriteri 1, uygulama kapalıyken bildirimin 10 saniye içinde gelmesini istiyor. Bu süreyi üç halka belirler:
+
+| Halka | Uyku riski | Beklenen süre |
+|---|---|---|
+| Sunucu (Worker) | **Yok.** Workers'ta sürekli çalışan bir süreç yoktur, bu yüzden uykuya geçen bir süreç de yoktur. Her istek için izolat milisaniyeler içinde açılır. Render ve Fly gibi "boşta kalınca uyuyan" ücretsiz katmanlarla en büyük fark budur. | < 1 sn |
+| Veritabanı (D1) | **Yok.** Duraklatma yok; Supabase'teki "7 gün hareketsizlikte durma" sorunu D1'de bulunmaz. | < 0,5 sn |
+| FCM'den telefona | Telefon Doze (derin uyku) modundaysa normal öncelikli mesajlar gecikebilir. Bu yüzden önemli türler **yüksek öncelikle** gönderilir; Android bu mesajlar için telefonu hemen uyandırır. | Genellikle 1-3 sn |
+
+Sonuç: Önerilen yığında kriterle **çelişki yok** ve kriteri gevşetmek gerekmiyor. Kullanıcıya bu konuda soru sorulmuyor.
+
+Kalan iki risk dürüstçe şöyle:
+- FCM bir "en iyi çaba" servisidir ve süre garantisi vermez. Bazı üretici arayüzleri (ör. agresif pil tasarrufu olan Xiaomi, Huawei) uygulamayı kısıtlayabilir. Önlem olarak kurulum belgesinde "pil optimizasyonundan muaf tut" adımı yer alacak. Murphy kabul testini kullanıcının gerçek telefonunda, uygulama kapalı ve ekran kilitliyken yapacak.
+- Seçim Supabase'e (Soru 1, ikinci seçenek) dönerse 7 günlük duraklatma riski ortaya çıkar. Duraklatılmış projede kriter 1 tutmaz. O durumda kriteri gevşetmek yerine dışarıdan zamanlanmış bir ping kurulması gerekir.
+
+### Kredi kartı ve otomatik ücret denetimi (kabul kriteri 9)
+
+| Servis | Kart istiyor mu? | Sınır aşılınca ne olur? |
+|---|---|---|
+| Cloudflare Workers + D1 (Free plan) | Hayır | İstekler veya sorgular hata döner, ücret alınmaz |
+| Firebase (Spark planı: FCM + Auth) | Hayır | Spark planında ücretlendirme mümkün değil. Blaze'e geçiş için açıkça kart eklemek gerekir, bunu yapmıyoruz |
+| Expo / EAS (Free plan) | Hayır | Derleme kotası biter, yerel derlemeye geçilir |
+| GitHub (mevcut) | Hayır | Yok |
+
+Kart isteyen veya kendiliğinden ücret alan hiçbir servis önerilmedi. Kurulumda yanlış bir tıklamayla ücretli plana geçilmemesi için Kerberos, hesap açma adımlarını `docs/kurulum.md`'de tek tek yazacak.
+
 ### Proje yapısı (onaydan sonra kurulacak)
 
 ```
