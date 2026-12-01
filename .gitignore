@@ -1,0 +1,39 @@
+# --- Gizli bilgiler (asla commit'lenmez) ---
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.mute/
+anahtarlar.json
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+credentials.json
+service-account*.json
+*-firebase-adminsdk-*.json
+google-services.json
+GoogleService-Info.plist
+.claude/settings.local.json
+
+# --- Bağımlılıklar ve üretilen dosyalar ---
+node_modules/
+dist/
+coverage/
+.wrangler/
+*.tsbuildinfo
+
+# --- Mobil (Expo, CNG: android/ ve ios/ prebuild ile üretilir) ---
+mobil/.expo/
+mobil/android/
+mobil/ios/
+*.apk
+*.aab
+
+# --- Sistem ---
+.DS_Store
+Thumbs.db
+*.log

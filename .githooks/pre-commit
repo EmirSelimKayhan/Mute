@@ -1,0 +1,15 @@
+#!/bin/sh
+# Mute: gizli bilgi taraması. Commit'lenecek değişikliklerde anahtar veya özel anahtar arar.
+# Kurulum: npm install (prepare betiği core.hooksPath ayarlar) veya: git config core.hooksPath .githooks
+
+desen='mute_[a-z]+_[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"private_key"[[:space:]]*:'
+
+bulunan=$(git diff --cached -U0 --no-color -- . ':(exclude).githooks/pre-commit' | grep '^+' | grep -v '^+++' | grep -En "$desen")
+
+if [ -n "$bulunan" ]; then
+  echo "HATA: Commit'lenecek değişikliklerde gizli bilgi olabilecek bir satır bulundu:" >&2
+  echo "$bulunan" | sed -E 's/(mute_[a-z]+_)[A-Za-z0-9_-]+/\1***/g' >&2
+  echo "Anahtarlar ~/.mute/anahtarlar.json veya Worker secret içinde durur, repoya girmez." >&2
+  exit 1
+fi
+exit 0
