@@ -3,6 +3,7 @@
 # Kurulum: npm install (prepare betiği core.hooksPath ayarlar) veya: git config core.hooksPath .githooks
 # Kural (G2): eşleşen satırın içeriği hiçbir koşulda ekrana basılmaz. Yalnızca dosya, satır numarası
 # ve eşleşen desenin türü yazılır; commit'i bir ajan çalıştırsa da gizli değer kayıtlara girmez.
+# Bu dosya da taranır (G14): desenler kendileriyle eşleşmeyecek biçimde yazılmıştır, örnek değer eklemeyin.
 # Testler: arac/pre-commit.test.mjs
 
 bulundu=0
@@ -10,12 +11,15 @@ sekme=$(printf '\t')
 
 # 1) Dosya adı (G3). `git add -f` ile eklenen gizli dosyalar ve içeriği diff'te görünmeyen ikili
 #    dosyalar (keystore) burada yakalanır. Liste .gitignore'daki gizli bilgiler bölümüyle aynıdır.
+#    -z: yollar tırnaklanmaz (G13); NUL satır sonuna çevrilir. Yolda satır sonu varsa parçalar ayrı
+#    ayrı denetlenir, bu da yalnızca fazladan ret üretebilir. Karşılaştırma harf duyarsızdır (G9).
 #    Silme serbesttir (--diff-filter=d), yanlışlıkla girmiş dosya repodan çıkarılabilsin.
-yasakli=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=d | while IFS= read -r yol; do
-  case "${yol##*/}" in
+yasakli=$(git diff --cached --name-only -z --diff-filter=d | tr '\000' '\n' | while IFS= read -r yol; do
+  ad=$(printf '%s' "${yol##*/}" | tr '[:upper:]' '[:lower:]')
+  case "$ad" in
     .env.example | .dev.vars.example) ;;
     .env | .env.* | .dev.vars | .dev.vars.* | anahtarlar.json | credentials.json | \
-      google-services.json | GoogleService-Info.plist | service-account*.json | \
+      google-services.json | googleservice-info.plist | service-account*.json | \
       *-firebase-adminsdk-*.json | *.keystore | *.jks | *.p12 | *.pem | *.key)
       printf '  %s\n' "$yol"
       ;;
@@ -30,9 +34,10 @@ if [ -n "$yasakli" ]; then
 fi
 
 # 2) İçerik. Eklenen her satır "yol:satır<TAB>içerik" biçimine çevrilir; satır numarası yeni dosyadakidir.
-#    İçerik yalnızca grep'e borulanır, ekrana gitmez. Kancanın kendisi (desenleri içerir) taranmaz.
-eklenen=$(git -c core.quotePath=false diff --cached -U0 --no-color --no-ext-diff --diff-filter=d \
-  -- . ':(exclude).githooks/pre-commit' | awk '
+#    İçerik yalnızca grep'e borulanır, ekrana gitmez. --text --no-textconv: ikili sayılan ve
+#    .gitattributes ile -diff işaretlenen dosyalar da satır satır taranır (G12); NUL baytları atılır.
+eklenen=$(git -c core.quotePath=false diff --cached -U0 --no-color --no-ext-diff --text --no-textconv \
+  --diff-filter=d | tr -d '\000' | awk '
   /^diff --git / { baslik = 1; next }
   baslik && /^\+\+\+ / { yol = substr($0, 5); sub(/^b\//, "", yol); next }
   /^@@ / { baslik = 0; split($3, p, ","); satir = substr(p[1], 2) + 0; next }
@@ -47,13 +52,22 @@ tara() { # $1: tür adı, $2: genişletilmiş düzenli ifade (yalnızca içerik 
 "
 }
 
+# Atama biçimli belirteçler: AD=değer, AD: "değer" vb. (önekleri olmadığı için yalnızca bu biçimde).
+atama='["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"']?'
+
 if [ -n "$eklenen" ]; then
   tara "Mute anahtarı" 'mute_[a-z]+_[A-Za-z0-9_-]{20,}'
-  tara "PEM özel anahtar başlığı" '-----BEGIN [A-Z ]*PRIVATE KEY-----'
+  tara "PEM özel anahtar başlığı" '-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}'
+  tara "PGP özel anahtar bloğu" '-{5}BEGIN PGP PRIVATE KEY BLOCK-{5}'
   tara "servis hesabı private_key alanı" '"private_key"[[:space:]]*:'
   tara "Google OAuth belirteci" 'ya29\.[0-9A-Za-z_-]{20,}'
+  tara "Google API anahtarı" 'AIza[0-9A-Za-z_-]{35}'
   tara "JWT" 'eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}'
-  tara "Cloudflare API belirteci" '(CLOUDFLARE_API_TOKEN|CF_API_TOKEN)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9_-]{35,}'
+  tara "Anthropic API anahtarı" 'sk-ant-[A-Za-z0-9_-]{20,}'
+  tara "GitHub belirteci" '(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}'
+  tara "AWS erişim anahtarı" '(AKIA|ASIA)[0-9A-Z]{16}'
+  tara "Cloudflare API belirteci" "(CLOUDFLARE_API_TOKEN|CF_API_TOKEN)${atama}[A-Za-z0-9_-]{35,}"
+  tara "Expo belirteci" "EXPO_TOKEN${atama}[A-Za-z0-9_-]{20,}"
 fi
 
 if [ -n "$konumlar" ]; then
