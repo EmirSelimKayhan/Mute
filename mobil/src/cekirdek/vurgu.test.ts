@@ -25,10 +25,13 @@ describe("mesajiBulanaKadarYukle", () => {
   it("en fazla verilen sayfa sayısı kadar yükler", async () => {
     let cagri = 0;
     const api = sahteApi();
-    const sayan = { ...api, mesajlar: async (s: Parameters<typeof api.mesajlar>[0]) => {
-      cagri++;
-      return api.mesajlar(s);
-    } };
+    const sayan = {
+      ...api,
+      mesajlar: async (s: Parameters<typeof api.mesajlar>[0]) => {
+        cagri++;
+        return api.mesajlar(s);
+      },
+    };
     await mesajiBulanaKadarYukle(sayan, {}, "01JE00000000000000000ZZZZZ", {
       limit: 1,
       azamiSayfa: 3,

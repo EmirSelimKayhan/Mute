@@ -35,7 +35,7 @@ describe("sahteApi", () => {
     expect(ilk.mesajlar).toHaveLength(2);
     expect(ilk.devami).toBe(true);
     const ikinci = await api.mesajlar({ limit: 2, once: ilk.mesajlar[1]?.id });
-    expect(ikinci.mesajlar[0]?.id < (ilk.mesajlar[1]?.id ?? "")).toBe(true);
+    expect((ikinci.mesajlar[0]?.id ?? "~") < (ilk.mesajlar[1]?.id ?? "")).toBe(true);
   });
 
   it("aynı istemci_id ile ikinci gönderim yeni kayıt oluşturmaz", async () => {

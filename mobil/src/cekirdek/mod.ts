@@ -7,7 +7,8 @@ export type CalismaModu =
   | { tur: "gercek"; adres: string; googleWebIstemciId: string }
   | { tur: "hata"; mesaj: string };
 
-const OZEL_AG = /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?(\/|$)/;
+const OZEL_AG =
+  /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?(\/|$)/;
 
 export function calismaModu(ortam: Record<string, string | undefined>): CalismaModu {
   const adres = ortam.EXPO_PUBLIC_API_ADRESI?.trim() ?? "";

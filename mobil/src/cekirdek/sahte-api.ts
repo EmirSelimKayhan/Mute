@@ -4,8 +4,8 @@
  * Uygulama yeniden başlayınca veri sıfırlanır.
  */
 import {
-  AJANLAR,
   AJAN_GORUNEN_AD,
+  AJANLAR,
   type Ajan,
   type AjanMesajTipi,
   KullaniciMesajGonderIstekSema,
@@ -32,14 +32,44 @@ export interface SahteAyarlar {
 type Ornek = [Ajan, "ajandan" | "kullanicidan", Mesaj["tip"], string, { alindi?: boolean }?];
 
 const ORNEKLER: Ornek[] = [
-  ["sef", "ajandan", "bilgi", "Günaydın. Bugün Atlas sunucu uçlarını, Mira Android ekranlarını yazıyor."],
+  [
+    "sef",
+    "ajandan",
+    "bilgi",
+    "Günaydın. Bugün Atlas sunucu uçlarını, Mira Android ekranlarını yazıyor.",
+  ],
   ["atlas", "ajandan", "ilerleme", "kimlik.ts: ajan anahtarı doğrulaması bitti, testler yeşil."],
-  ["murphy", "ajandan", "hata", "Kabul kriteri 6 testi kırmızı:\n```\nexpected 403, received 201\n```\nAtlas'a ilettim."],
-  ["ada", "ajandan", "onay-gerekiyor", "D1 yerine Workers KV ile önbellek eklensin mi? Ücretsiz katmanda kalıyor. Ayrıntı: https://developers.cloudflare.com/kv/"],
+  [
+    "murphy",
+    "ajandan",
+    "hata",
+    "Kabul kriteri 6 testi kırmızı:\n```\nexpected 403, received 201\n```\nAtlas'a ilettim.",
+  ],
+  [
+    "ada",
+    "ajandan",
+    "onay-gerekiyor",
+    "D1 yerine Workers KV ile önbellek eklensin mi? Ücretsiz katmanda kalıyor. Ayrıntı: https://developers.cloudflare.com/kv/",
+  ],
   ["ada", "kullanicidan", "metin", "Maliyet tablosunu da ekler misin?", { alindi: true }],
-  ["saul", "ajandan", "soru", "Bildirim sesi her ajan için aynı mı olsun, yoksa `onemli` kanalı ayrı mı?"],
-  ["mira", "ajandan", "tamamlandi", "Sohbet listesi ekranı hazır. Açık ve koyu temada kontrast 4.5:1 üstünde."],
-  ["kerberos", "ajandan", "onay-gerekiyor", "APK imza anahtarını yedeklemek için harici diske kopyalayayım mı?"],
+  [
+    "saul",
+    "ajandan",
+    "soru",
+    "Bildirim sesi her ajan için aynı mı olsun, yoksa `onemli` kanalı ayrı mı?",
+  ],
+  [
+    "mira",
+    "ajandan",
+    "tamamlandi",
+    "Sohbet listesi ekranı hazır. Açık ve koyu temada kontrast 4.5:1 üstünde.",
+  ],
+  [
+    "kerberos",
+    "ajandan",
+    "onay-gerekiyor",
+    "APK imza anahtarını yedeklemek için harici diske kopyalayayım mı?",
+  ],
   ["sef", "kullanicidan", "metin", "Bu akşam Murphy testleri bitirsin."],
 ];
 
@@ -111,9 +141,7 @@ export function sahteApi(ayarlar: SahteAyarlar = {}): SahteApi {
 
     async mesajlar({ ajan, once, limit = SAYFA_VARSAYILAN }) {
       await bekle();
-      const uygun = yeniden().filter(
-        (m) => (!ajan || m.ajan === ajan) && (!once || m.id < once),
-      );
+      const uygun = yeniden().filter((m) => (!ajan || m.ajan === ajan) && (!once || m.id < once));
       return kopya({ mesajlar: uygun.slice(0, limit), devami: uygun.length > limit });
     },
 
@@ -154,7 +182,12 @@ export function sahteApi(ayarlar: SahteAyarlar = {}): SahteApi {
       await bekle();
       let sayi = 0;
       for (const m of mesajlar) {
-        if (m.yon === "ajandan" && m.okunma === null && m.id <= son_id && (!ajan || m.ajan === ajan)) {
+        if (
+          m.yon === "ajandan" &&
+          m.okunma === null &&
+          m.id <= son_id &&
+          (!ajan || m.ajan === ajan)
+        ) {
           m.okunma = zaman(saat());
           sayi++;
         }

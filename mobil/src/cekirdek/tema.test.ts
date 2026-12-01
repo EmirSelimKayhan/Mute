@@ -39,7 +39,8 @@ describe("RENKLER (WCAG AA)", () => {
 
 describe("tipGorunumu", () => {
   it("her ajan mesaj tipinin renk dışında bir etiketi de vardır", () => {
-    for (const tip of AJAN_MESAJ_TIPLERI) expect(tipGorunumu(tip, "acik").etiket.length).toBeGreaterThan(0);
+    for (const tip of AJAN_MESAJ_TIPLERI)
+      expect(tipGorunumu(tip, "acik").etiket.length).toBeGreaterThan(0);
   });
 });
 
