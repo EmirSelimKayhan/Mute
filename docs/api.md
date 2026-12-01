@@ -71,7 +71,7 @@ Ajanın kendi sohbetine mesaj yazmasını sağlar.
 { "tip": "tamamlandi", "metin": "Mimari onaylandı.", "yanit_id": null, "istemci_id": "01JE7..." }
 ```
 - `tip` şu değerlerden biri olmalı: `bilgi`, `ilerleme`, `tamamlandi`, `soru`, `onay-gerekiyor`, `hata`.
-- `metin` 1 ile 8000 karakter arasında olmalı.
+- `metin` 1 ile 8000 karakter arasında olmalı. "Karakter" UTF-16 kod birimidir (JS `string.length`); emoji gibi BMP dışı karakterler 2 sayılır. Sunucu, mobil ve CLI aynı birimle sayar (kullanıcı kararı, 2026-12-01).
 - `yanit_id` isteğe bağlıdır. Verilirse aynı sohbetteki bir kullanıcı mesajını göstermelidir.
 - `istemci_id` isteğe bağlıdır, ama CLI her zaman gönderir.
 

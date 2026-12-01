@@ -1,6 +1,6 @@
 # 007. zod 4'e geçiş
 
-Durum: Önerildi (2026-12-01). `feature/zod4` dalında; main'e birleştirme kullanıcı onayına bağlı.
+Durum: Kabul edildi (2026-12-01). Kullanıcı onayıyla main'e birleştirildi; birleştirmeden sonra bütün testler yeşil.
 
 ## Bağlam
 
