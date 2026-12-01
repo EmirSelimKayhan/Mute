@@ -51,6 +51,11 @@ export function derlemeDenetimi(
     eksik("EXPO_PUBLIC_API_ADRESI tanımlı değil: uygulama sahte API ile çalışacak.");
   } else if (!adresGecerli(adres)) {
     hatalar.push("EXPO_PUBLIC_API_ADRESI https ile başlamalı (http yalnızca yerel ağda).");
+  } else if (siki && !adres.startsWith("https://")) {
+    // Dağıtılan APK düz HTTP ile konuşmaz; yerel ağ http'si yalnızca geliştirme içindir.
+    hatalar.push(
+      "EXPO_PUBLIC_API_ADRESI bu profilde https ile başlamalı (http yalnızca geliştirmede).",
+    );
   }
   // Sahte modda Google girişi kullanılmaz; kimlik yalnızca gerçek sunucuyla gerekir.
   if (!ortam.EXPO_PUBLIC_GOOGLE_WEB_ISTEMCI_ID?.trim() && (siki || adres !== "")) {

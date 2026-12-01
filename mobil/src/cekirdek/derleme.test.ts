@@ -50,6 +50,26 @@ describe("derlemeDenetimi", () => {
     expect(d.hatalar.join("\n")).toMatch(/https/);
   });
 
+  it("EAS preview derlemesinde yerel ağ http adresi de reddedilir, yalnızca https (K8)", () => {
+    for (const adres of ["http://192.168.1.5:8787", "http://10.0.2.2:8787", "http://localhost"]) {
+      const d = derlemeDenetimi(
+        { EAS_BUILD_PROFILE: "preview", ...TAM, EXPO_PUBLIC_API_ADRESI: adres },
+        varOlan(["./google-services.json"]),
+      );
+      expect(d.hatalar.join("\n"), adres).toMatch(/https/);
+    }
+  });
+
+  it("EAS development ve yerel derlemede yerel ağ http adresi kabul edilir", () => {
+    for (const profil of [undefined, "development"]) {
+      const d = derlemeDenetimi(
+        { EAS_BUILD_PROFILE: profil, ...TAM, EXPO_PUBLIC_API_ADRESI: "http://10.0.2.2:8787" },
+        varOlan(["./google-services.json"]),
+      );
+      expect(d.hatalar, String(profil)).toEqual([]);
+    }
+  });
+
   it("EAS dosya ortam değişkeni (GOOGLE_SERVICES_JSON) verilirse o yol kullanılır", () => {
     const yol = "/home/expo/workingdir/google-services.json";
     const d = derlemeDenetimi(
