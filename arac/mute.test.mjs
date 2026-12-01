@@ -387,6 +387,62 @@ describe("onay", () => {
     );
   });
 
+  it("--bekle 5s süre dolarken bir kez sorgular, sonra çıkış 4 (B3)", async () => {
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": onayIstegi,
+        "GET /v1/ajan/gelen": { govde: { mesajlar: [] } },
+      },
+    });
+    const basla = o.ortam.simdi();
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "5s", "x"], o.ortam)).toBe(
+      CIKIS.ZAMAN_ASIMI,
+    );
+    expect(o.istekler.filter((i) => i.anahtar === "GET /v1/ajan/gelen")).toHaveLength(1);
+    expect(o.ortam.simdi() - basla).toBe(5_000);
+  });
+
+  it("--bekle 5s içinde gelen karar yakalanır (B3)", async () => {
+    const karar = mesaj({
+      id: "01JE7Q8M3K9V0T1X2Y3Z4A5B6E",
+      yon: "kullanicidan",
+      tip: "onay",
+      metin: "",
+      yanit_id: ULID,
+    });
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": onayIstegi,
+        "GET /v1/ajan/gelen": { govde: { mesajlar: [karar] } },
+        "POST /v1/ajan/gelen/alindi": { govde: { guncellenen: 1 } },
+      },
+    });
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "5s", "x"], o.ortam)).toBe(
+      CIKIS.TAMAM,
+    );
+  });
+
+  it("--bekle 12s 10. saniyede ve süre dolduğu anda sorgular (B3)", async () => {
+    const zamanlar = [];
+    const o = ortamKur({
+      dosya: dosyaOrtami,
+      yanitlar: {
+        "POST /v1/ajan/mesajlar": onayIstegi,
+        "GET /v1/ajan/gelen": () => {
+          zamanlar.push(o.ortam.simdi());
+          return { govde: { mesajlar: [] } };
+        },
+      },
+    });
+    const basla = o.ortam.simdi();
+    expect(await calistir(["onay", "--ben", "ada", "--bekle", "12s", "x"], o.ortam)).toBe(
+      CIKIS.ZAMAN_ASIMI,
+    );
+    expect(zamanlar.map((z) => z - basla)).toEqual([10_000, 12_000]);
+  });
+
   it("beklerken geçici ağ hatası beklemeyi bozmaz", async () => {
     const karar = mesaj({
       id: "01JE7Q8M3K9V0T1X2Y3Z4A5B6E",

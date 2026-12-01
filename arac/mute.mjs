@@ -279,9 +279,11 @@ const komutlar = {
       o.yaz(
         `Onay isteği gönderildi: ${mesaj.id}. Karar bekleniyor (en fazla ${sure / 1000} sn)...`,
       );
+    // Her turda aralık kadar, son turda kalan süre kadar beklenir; son sorgu süre dolduğu anda
+    // yapılır. Böylece 10 sn'den kısa sürelerde de çıkış 4'ten önce en az bir kez bakılır (B3).
     const son = o.simdi() + sure;
-    while (o.simdi() + ONAY_ARALIGI_MS <= son) {
-      await o.bekle(ONAY_ARALIGI_MS);
+    for (let kalan = sure; kalan > 0; kalan = son - o.simdi()) {
+      await o.bekle(Math.min(ONAY_ARALIGI_MS, kalan));
       let cevaplar;
       try {
         ({

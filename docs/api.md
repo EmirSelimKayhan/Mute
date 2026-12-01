@@ -203,7 +203,7 @@ CLI anahtarı hiçbir koşulda yazdırmaz; hata mesajlarında bile yalnızca `on
 |---|---|
 | `mute gonder --ben ada --tip tamamlandi "metin"` | Mesaj gönderir. `--tip` verilmezse `bilgi` kullanılır. `istemci_id` otomatik üretilir |
 | `mute gelen --ben ada` | Bekleyen mesajları yazdırır, ardından onları `alındı` yapar |
-| `mute onay --ben ada [--bekle 9m] "soru"` | `onay-gerekiyor` mesajı gönderir. `--bekle` verilirse 10 saniyede bir `gelen?yanit_id=` sorgular. Karar gelince yazdırır ve `alındı` yapar. En fazla `9m` beklenebilir |
+| `mute onay --ben ada [--bekle 9m] "soru"` | `onay-gerekiyor` mesajı gönderir. `--bekle` verilirse 10 saniyede bir `gelen?yanit_id=` sorgular. Karar gelince yazdırır ve `alındı` yapar. Süre biçimi: `<sayı>s` (saniye), `<sayı>m` (dakika) veya birimsiz sayı (saniye); en az 1 saniye, en fazla `9m`. Değersiz `--bekle` 9 dakika bekler. Rakamla başlayıp bu biçime uymayan değer (ör. `1h`) kullanım hatasıdır (çıkış 1), mesaj gönderilmez. Bekleme 10 saniyeden kısaysa veya kalan süre 10 saniyenin altına inerse son sorgu sürenin dolduğu anda yapılır; çıkış 4'ten önce en az bir sorgu yapılmış olur |
 | `mute ozet --ben sef` | Ajan başına bekleyen mesaj sayılarını gösterir |
 | `mute ben --ben ada` | Kimlik kontrolü yapar |
 | `mute yonetim anahtar-uret <ajan>` | Yeni anahtar üretir ve `anahtarlar.json` dosyasına yazar. Anahtarı ekrana yazmaz. `--disa-aktar` bayrağıyla verilirse anahtar bir kez ekrana basılır; Bulut Claude'un ortam değişkenine elle girilmesi için kullanılır |
