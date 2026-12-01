@@ -4,3 +4,6 @@ IZINLI_EPOSTA=ornek@example.com
 FIREBASE_PROJE_ID=ornek-proje
 # Servis hesabı JSON'u tek satır olarak:
 FCM_SERVIS_HESABI={}
+# YALNIZCA YEREL: Firebase olmadan kullanıcı uçlarını denemek için. Tanımlıysa ve istek localhost'a
+# geliyorsa "Authorization: Bearer yerel_test_<değer>" kullanıcı sayılır. Üretimde ASLA tanımlanmaz.
+# YEREL_TEST_KULLANICI=uzun-rastgele-bir-deger
