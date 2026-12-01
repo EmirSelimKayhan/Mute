@@ -135,9 +135,12 @@ describe("sureCoz", () => {
     expect(() => sureCoz("0s")).toThrow();
   });
 
-  it.each(["1h", "1.5m", "5ms", "9M"])("desteklenmeyen biçim %s birimleri anlatan hatayla reddedilir", (g) => {
-    expect(() => sureCoz(g)).toThrow(/saniye.*dakika.*en fazla 9m/);
-  });
+  it.each(["1h", "1.5m", "5ms", "9M"])(
+    "desteklenmeyen biçim %s birimleri anlatan hatayla reddedilir",
+    (g) => {
+      expect(() => sureCoz(g)).toThrow(/saniye.*dakika.*en fazla 9m/);
+    },
+  );
 });
 
 describe("yapılandırma", () => {
