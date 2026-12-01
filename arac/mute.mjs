@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export const CIKIS = { TAMAM: 0, KULLANIM: 1, KIMLIK: 2, AG: 3, ZAMAN_ASIMI: 4 };
 
@@ -86,7 +87,7 @@ async function ana() {
   return CIKIS.KULLANIM;
 }
 
-const dogrudanCalisti = import.meta.url === new URL(`file://${process.argv[1]?.replace(/\/g, "/").replace(/^([A-Za-z]):/, "/$1:")}`).href;
+const dogrudanCalisti = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (dogrudanCalisti) {
   ana().then(
     (kod) => process.exit(kod),
