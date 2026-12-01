@@ -17,6 +17,10 @@ describe("kanalTanimlari", () => {
     const onemli = kanalTanimlari().find((k) => k.id === "onemli");
     expect(onemli).toMatchObject({ onem: "yuksek", ses: true });
   });
+
+  it("kilit ekranında hiçbir kanal mesaj içeriğini göstermez (G4)", () => {
+    for (const k of kanalTanimlari()) expect(k.kilitEkrani, k.id).toBe("ozel");
+  });
 });
 
 describe("sohbetYolu", () => {
