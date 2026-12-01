@@ -129,3 +129,7 @@ Ayrıca: `arac/` birim testleri (vitest, `mute.test.mjs` + `pre-commit.test.mjs`
 B1, B2, B3 ve G6 doğrulandı. Dal main'e birleştirilince e2e bir kez daha main üzerinde çalıştırılmalı.
 
 Not (test ortamı): Atlas'ın kendi `wrangler dev`'i 8799'da açık kalmıştı. İkinci bir süreç aynı porta hata vermeden bağlanıyor ve istekler öbür sunucuya gidebiliyor (ilk denemede "yönetim anahtarı geçersiz" hatası bu yüzden geldi). Paralel çalışırken her ajan ayrı port kullanmalı ve sunucu adresini `MUTE_E2E_SUNUCU` ile vermeli.
+
+## Son koşum: main (cd17ef9)
+
+Murphy, 2026-12-01. Atlas, Mira ve Kerberos dalları birleştikten sonra main üzerinde, temiz yerel D1 ve ayrı port (8797, tek dinleyici) ile çalıştırıldı: `tests 43 / pass 43 / fail 0` (57,7 sn). Yeni bulgu yok.
