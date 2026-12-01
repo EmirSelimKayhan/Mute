@@ -1,7 +1,7 @@
 # Mute: Gereksinimler
 
 Sahibi: Saul (ürün ve gereksinim). Son güncelleme: 2026-12-01.
-Durum: v2. Kullanıcıya sorulan tüm sorular cevaplandı. Mimari için Ada'ya hazır.
+Durum: v3. Ada'nın mimarisi onaylandı; "Şef" sohbeti MVP'ye eklendi.
 
 ## 1. Özet
 
@@ -25,7 +25,7 @@ Kullanıcı, bu seçimlerin kapsamı "bildirim panosu" yerine "sohbet uygulamas�
 
 - **Kullanıcı (tek insan):** Mesajları telefonda okur, cevap yazar, onay verir veya reddeder.
 - **Terminal ajanları:** saul, ada, mira, atlas, murphy, kerberos. Kullanıcının bilgisayarında Claude Code alt ajanı olarak, yalnızca bir görev sırasında çalışırlar.
-- **Orkestra şefi:** Terminal Claude'un ana oturumu. Ajanları başlatır.
+- **Orkestra şefi:** Terminal Claude'un ana oturumu. Ajanları başlatır. Mute'ta kendi sohbeti vardır ("Şef" sohbeti).
 - **Bulut Claude:** claude.ai/code oturumu. Bilgisayardan bağımsız çalışır.
 
 Ajanlar sürekli açık değildir. Bu, ürünün en önemli kısıtıdır (bkz. Bölüm 6).
@@ -41,11 +41,14 @@ Ajanlar sürekli açık değildir. Bu, ürünün en önemli kısıtıdır (bkz. 
 7. Ajan olarak, tek bir çağrıyla kullanıcıya mesaj gönderebilmeliyim. Talimatlarıma eklenecek kısa bir kural bunun için yeterli olmalı.
 8. Ajan olarak, çalışmaya başladığımda bana gelmiş ve henüz okumadığım kullanıcı mesajlarını alabilmeliyim.
 9. Bulut Claude olarak, terminal ajanlarıyla aynı yolla kullanıcıya mesaj gönderip cevap alabilmeliyim.
+10. Kullanıcı olarak, belirli bir ajana değil ekibin geneline dönük mesajlarımı (yeni iş, öncelik değişikliği, genel not) "Şef" sohbetine yazmak istiyorum; böylece hangi ajana yazacağımı düşünmem gerekmez.
+11. Orkestra şefi olarak, her oturumun başında "Şef" sohbetindeki okunmamış kullanıcı mesajlarını okumak ve gerekirse oradan kullanıcıya cevap vermek istiyorum.
 
 ## 4. MVP kapsamı
 
 ### Mesajlaşma
 - Kullanıcı ile her ajan arasında ayrı bir sohbet vardır. Ayrıca tüm sohbetleri birleştiren bir "Tümü" akışı bulunur.
+- **"Şef" sohbeti:** Kullanıcı ile orkestra şefi arasında ayrı bir sohbettir. Sohbet listesinde en üstte sabit durur. Kullanıcı genel mesajlarını buraya yazar. Şef her oturumun başında bu sohbetteki bekleyen mesajları okur; okuduğu mesajlar `alındı` durumuna geçer. Şef bu sohbetten diğer ajanlar gibi mesaj gönderebilir. Şefin de ayrı kimliği ve anahtarı vardır.
 - Ajandan gelen her mesajda gönderen, metin, zaman ve tür bulunur. Türler: `bilgi`, `ilerleme`, `tamamlandı`, `soru`, `onay-gerekiyor`, `hata`.
 - Kullanıcı herhangi bir ajana serbest metin yazabilir.
 - `onay-gerekiyor` mesajında "Onayla" ve "Reddet" düğmeleri bulunur. İsteğe bağlı kısa bir not eklenebilir. Cevap, o mesaja bağlı bir kullanıcı mesajı olarak kaydedilir.
@@ -59,7 +62,8 @@ Ajanlar sürekli açık değildir. Bu, ürünün en önemli kısıtıdır (bkz. 
 - Bildirime dokununca ilgili sohbet açılır.
 
 ### Ajan tarafı
-- Ajanlar (terminal ajanları ve Bulut Claude) tek bir çağrıyla mesaj gönderebilir.
+- Ajanlar (terminal ajanları, şef ve Bulut Claude) tek bir çağrıyla mesaj gönderebilir.
+- Şefin oturum başında "Şef" sohbetini okuması, şefin talimatlarına (CLAUDE.md) eklenecek bir kuralla sağlanır.
 - Ajanlar kendilerine gelmiş, okunmamış kullanıcı mesajlarını çekebilir. Çekilen mesaj `alındı` durumuna geçer.
 - Her ajanın kimliği ayrıdır. Bir ajan başka bir ajan adına mesaj gönderemez.
 
@@ -98,7 +102,8 @@ MVP, aşağıdakilerin hepsi kullanıcının Android telefonunda (APK ile kurulm
 6. Geçersiz veya iptal edilmiş anahtarla gönderilen mesaj reddedilir. Bir ajanın anahtarıyla başka ajan adına mesaj gönderilemez.
 7. Uygulama silinip yeniden kurulduğunda, giriş yapınca geçmiş eksiksiz geri gelir.
 8. `ilerleme` türündeki mesajlar sesli bildirim üretmez.
-9. Sistemin bir aylık çalışmasının maliyeti sıfırdır. Kullanılan her servis ücretsiz katmandadır ve bu, `docs/kararlar/` altında belgelenmiştir.
+9. Kullanıcı terminal kapalıyken "Şef" sohbetine bir mesaj yazar; mesaj `bekliyor` görünür. Şef bir sonraki oturumunun başında, kullanıcı ayrıca hatırlatmadan bu mesajı okur ve mesaj `alındı` durumuna geçer. "Şef" sohbeti sohbet listesinde en üstte durur.
+10. Sistemin bir aylık çalışmasının maliyeti sıfırdır. Kullanılan her servis ücretsiz katmandadır ve bu, `docs/kararlar/` altında belgelenmiştir.
 
 ## 7. Açık riskler ve Ada'nın çözmesi gereken sorular
 
@@ -138,3 +143,4 @@ Terminal ajanları alt ajandır. Yalnızca şef onları bir görev için başlat
 
 - 2026-12-01: İletişim çift yönlü olacak, uygulama mobil olacak, push bildirimi şart, barındırma bulutta ve tek kullanıcılı.
 - 2026-12-01: Çalışmayan ajana yazılan mesaj kuyrukta bekler, otomatik uyandırma sonraya kalır. Platform yalnızca Android, kurulum kişisel. Bütçe sıfır, yalnızca ücretsiz katmanlar kullanılır.
+- 2026-12-01 (kapsam değişikliği, kullanıcı onaylı): Ada'nın mimarisi onaylandı. MVP'ye "Şef" sohbeti eklendi. Kullanıcı genel mesajlarını buraya yazar, şef her oturumun başında bu sohbeti okur.
