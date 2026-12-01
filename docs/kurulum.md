@@ -199,7 +199,7 @@ try { Invoke-RestMethod "https://mute-sunucu.<alt-alan>.workers.dev/v1/sohbetler
 
 ## 8. Mobil: günlük kullanılacak APK (EAS)
 
-**Ön koşul:** `docs/guvenlik.md` bulgu G1 kapanmış olmalı (Mira). Kapanmadan EAS'te derlenen APK, `google-services.json` ve `.env` git dışında olduğu için **sessizce sahte modda** çalışır: onayların hiçbir ajana ulaşmaz.
+`google-services.json` ve `.env` git dışındadır, EAS'e yüklenmez; değerler 4. adımdaki EAS ortam değişkenleriyle gelir. `preview` profilinde bunlardan biri eksikse derleme **hata ile durur** (`docs/guvenlik.md` G1); sessizce sahte modda APK çıkmaz.
 
 Neden EAS: yerelde `--variant release` ile üretilen APK, React Native şablonunun herkese açık hata ayıklama anahtarıyla imzalanır. EAS projeye özel bir anahtar üretir.
 
@@ -229,7 +229,9 @@ Neden EAS: yerelde `--variant release` ile üretilen APK, React Native şablonun
    ```
    Bitince verilen bağlantıyı telefonda aç, APK'yı indir, "bilinmeyen kaynaklardan yükleme" iznini yalnızca o tarayıcı için ver, kur, sonra izni geri kapat.
 
-**Güncelleme:** aynı komutla yeni derleme alınır ve üstüne kurulur. Aynı keystore ile imzalandığı sürece veriler korunur. Sürüm kodu artırılmalı (Mira: `autoIncrement`, bkz. G1).
+**Güncelleme:** aynı komutla yeni derleme alınır ve üstüne kurulur. Aynı keystore ile imzalandığı sürece veriler korunur. Sürüm kodu EAS tarafından otomatik artırılır (`eas.json`: `autoIncrement`, `appVersionSource: remote`).
+
+**Kilit ekranı (G4):** bildirim kanalları içeriği kilit ekranında gizler. Android kanal ayarını ilk kurulumda sabitler; bu ayardan önce kurulmuş bir geliştirme derlemesi varsa uygulamayı kaldırıp yeniden kur (veya Ayarlar > Uygulamalar > Mute > Depolama > Verileri temizle).
 
 ## 9. Bulut Claude (claude.ai/code)
 
