@@ -145,6 +145,13 @@ describe("AjanAlindiIstekSema", () => {
     expect(s.ok).toBe(false);
     if (!s.ok) expect(s.alanlar).toContain("idler");
   });
+
+  it("sınırı aşan dizi öğeleri gezmeden tek sorunla reddedilir (GHSA-mrhx-c7xc-m3w5)", () => {
+    const s = AjanAlindiIstekSema.safeParse({ idler: Array(100_000).fill("x") });
+    expect(s.success).toBe(false);
+    expect(s.error?.issues).toHaveLength(1);
+    expect(s.error?.issues[0]?.path).toEqual(["idler"]);
+  });
 });
 
 describe("MesajlarSorguSema", () => {
