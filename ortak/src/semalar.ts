@@ -1,5 +1,5 @@
 /**
- * İstek ve yanıt şemaları (zod). Sözleşme: docs/api.md.
+ * İstek ve yanıt şemaları (zod 4, bkz. docs/kararlar/007). Sözleşme: docs/api.md.
  * Sunucu gelen istekleri bu şemalarla doğrular; mobil uygulama tipleri buradan alır.
  */
 import { z } from "zod";
@@ -17,7 +17,8 @@ import {
 
 /** ULID: 26 karakter Crockford base32. */
 export const UlidSema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, "geçersiz ULID");
-export const ZamanSema = z.string().datetime({ offset: false, precision: 3 });
+/** ISO 8601, UTC ("Z"), tam olarak milisaniye hassasiyetinde. */
+export const ZamanSema = z.iso.datetime({ offset: false, precision: 3 });
 
 export const AjanSema = z.enum(AJANLAR);
 export const YonSema = z.enum(YONLER);
@@ -52,7 +53,7 @@ export const HataYanitSema = z.object({
   hata: z.object({
     kod: z.enum(HATA_KODLARI),
     mesaj: z.string(),
-    alanlar: z.record(z.string()).optional(),
+    alanlar: z.record(z.string(), z.string()).optional(),
   }),
 });
 export type HataYanit = z.infer<typeof HataYanitSema>;
@@ -81,7 +82,8 @@ export const MesajYanitSema = z.object({ mesaj: MesajSema });
 export const MesajlarYanitSema = z.object({ mesajlar: z.array(MesajSema) });
 export const GuncellenenYanitSema = z.object({ guncellenen: z.number().int().nonnegative() });
 export const OzetYanitSema = z.object({
-  bekleyen: z.record(AjanSema, z.number().int().nonnegative()),
+  // partialRecord: zod 4 ile enum anahtarlı record bütün anahtarları zorunlu kılar; sözleşme kısmiye izin verir.
+  bekleyen: z.partialRecord(AjanSema, z.number().int().nonnegative()),
   toplam: z.number().int().nonnegative(),
 });
 
