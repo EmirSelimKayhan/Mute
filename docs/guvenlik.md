@@ -75,3 +75,26 @@ Yakalar: `mute_<ajan>_` ve `mute_yonetim_` anahtarları (20+ karakter), PEM öze
 - Keystore yedeği repo dışında saklanır (`*.jks`, `credentials.json` zaten git dışı).
 - Güncelleme aynı keystore ve artan sürüm koduyla, mevcut kurulumun üstüne yapılır. Keystore kaybolursa uygulama kaldırılıp yeniden kurulur; veriler sunucuda olduğu için kayıp yalnızca giriş ve cihaz kaydıdır.
 - Firebase'de hem geliştirme hem EAS SHA-1 kayıtlı olmalı; yoksa Google girişi `DEVELOPER_ERROR` verir.
+
+## İnceleme notu: düzeltme dalları (2026-12-01, Kerberos)
+
+İncelenen: `feature/atlas-duzeltmeler` (0346127), `feature/mira-duzeltmeler` (23da618). Kanca, karalama bir repoda elle denendi; Atlas testleri (vitest, 84/84) yeniden çalıştırıldı.
+
+Karar: iki dal da birleştirilebilir. G1, G2, G3, G4, G5, G6 kapanışı doğrulandı. Aşağıdakiler yeni ve düşük/orta önemde; birleştirmeyi engellemez, ayrı işte kapanır.
+
+| No | Önem | Yer | Bulgu | Kime |
+|----|------|-----|-------|------|
+| K1 | Orta | `.githooks/pre-commit` (dosya adı `case`) | Dosya adı denetimi büyük/küçük harfe duyarlı. `git add -f .ENV`, `prod.PEM`, `Credentials.json` geçer. Windows'ta `.ENV` ile `.env` aynı dosyadır. | Atlas |
+| K2 | Orta | `.githooks/pre-commit` (genel) | Kanca yalnızca yerelde ve `pre-commit` aşamasında çalışır: `--no-verify`, kancası kurulmamış ortam (Bulut Claude) ve `git merge` (pre-commit çalışmaz) atlatır. Sunucu tarafı tarama yok. Öneri: CI'da gitleaks benzeri tarama (Kerberos kurar, kullanıcı onayıyla). | Kerberos |
+| K3 | Düşük | `.githooks/pre-commit` (içerik) | Eksik desenler: `sk-ant-`, `ghp_`/`github_pat_`, `AIza`, `EXPO_TOKEN=`, `AKIA`, `BEGIN PGP PRIVATE KEY BLOCK`. Hepsi denendi, geçti. | Atlas |
+| K4 | Düşük | `.githooks/pre-commit` (içerik) | İkili sayılan dosyalar taranmaz: NUL içeren dosya ve `.gitattributes` ile `-diff` işaretlenen dosya, içinde Mute anahtarı olsa da geçer. Öneri: `--text` veya `-c diff.<x>.binary` yerine `git diff --cached --text`, ayrıca `.gitattributes` değişikliğini raporlama. | Atlas |
+| K5 | Düşük | `.githooks/pre-commit` (dosya adı) | Tırnak, sekme veya ters bölü içeren yollar git tarafından tırnaklanır; `d"q/.env` adı `.env"` olarak okunur ve geçer (Linux'ta mümkün, Windows git reddeder). Öneri: `--name-only -z` ve `read -d ''` yerine `tr '\0' '\n'` yoluyla tırnaksız okuma. | Atlas |
+| K6 | Düşük | `.githooks/pre-commit` (hariç tutma) | Kancanın kendisi taranmaz; kanca dosyasına yazılan gizli değer geçer. Öneri: kancadaki desenler kendileriyle eşleşmeyecek biçimde yazılıp hariç tutma kaldırılabilir. | Atlas |
+| K7 | Düşük | `mobil/src/platform/uygulama-baglami.tsx` (`api` useMemo) | `MOD.tur === "hata"` iken `api` yine `sahteApi` döner. Oturum kapısı (`_layout.tsx`) ekranları kapattığı için bugün erişilemez; ama hata modunda varsayılanın sahte olması kapalı-hata ilkesine aykırı. Öneri: hata modunda her çağrıda hata fırlatan bir API. | Mira |
+| K8 | Düşük | `mobil/app.config.ts` `derlemeDenetimi` | Katı profilde (`preview` vb.) `http://192.168…` adresi kabul edilir. Sürüm APK'sında düz HTTP'ye izin verilmemeli. Öneri: `siki` iken yalnızca `https://`. | Mira |
+
+Doğrulananlar:
+- G2: kanca hiçbir durumda satır içeriğini basmıyor; 15 denemede çıktıda anahtar 0 kez geçti. Yollar `cut -f1` ile ayrılıyor, desen adı sabit.
+- G6: `--disa-aktar` TTY denetimi, dosya yazma denemesinden ve `POST /yonetim/ajanlar/{ajan}/anahtar` isteğinden önce; anahtar üretilmiyor, dosyaya dokunulmuyor. Sahte TTY (`script`) ile atlatılabilir; bu kasıtlı bir kullanıcı eylemidir, kabul edilen risk.
+- G1: sürüm derlemesinde (`__DEV__` false) adres yoksa mod `hata`; kimlik yüklenmez, oturum `yok` olur, giriş düğmesi kapalı. EAS dışı yerel sürüm derlemesinde app.config denetimi çalışmaz ama çalışma anı denetimi yine kapatır.
+- eas.json: `appVersionSource: remote` ve `environment` güvenlik riski taşımaz. `EXPO_PUBLIC_*` değerleri APK'ya gömülür; EAS'ta `secret` görünürlüğüyle tutulmamalı, içine gizli değer konmamalı. `google-services.json` içindeki Firebase API anahtarı zaten APK'dadır, gizli sayılmaz; Firebase tarafında paket adı ve SHA-1 kısıtı açık kalmalı.
