@@ -10,6 +10,7 @@
     "android": {
       "package": "com.mute.uygulama",
       "googleServicesFile": "./google-services.json"
-    }
+    },
+    "plugins": ["expo-status-bar"]
   }
 }

@@ -11,12 +11,12 @@
   },
   "dependencies": {
     "@mute/ortak": "*",
-    "expo": "~54.0.0",
-    "expo-status-bar": "~3.0.0",
-    "react": "19.1.0",
-    "react-native": "0.81.4"
+    "expo": "~58.1.0",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
   },
   "devDependencies": {
-    "@types/react": "~19.1.0"
+    "@types/react": "~19.3.0"
   }
 }
