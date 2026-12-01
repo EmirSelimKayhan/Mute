@@ -2,11 +2,14 @@
 // Gizli değer örnekleri çalışma anında birleştirilir; bu dosyanın kendisi kancaya takılmasın diye.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Her test gerçek git ve sh süreçleri başlatır; yük altında Windows'ta 5 sn yetmeyebiliyor.
+vi.setConfig({ testTimeout: 30_000 });
 
 const KANCA = join(dirname(fileURLToPath(import.meta.url)), "..", ".githooks", "pre-commit");
 
@@ -20,7 +23,17 @@ const ORNEKLER = {
   google: `token: ya29${"."}${"b".repeat(40)}`,
   jwt: `Authorization: Bearer eyJ${"h".repeat(16)}.eyJ${"p".repeat(24)}.${"s".repeat(20)}`,
   cloudflare: `CLOUDFLARE_API_TOKEN=${"c".repeat(40)}`,
+  anthropic: `ANTHROPIC_KEY=sk-ant-${"api03-"}${"k".repeat(40)}`,
+  github: `token ghp_${"G".repeat(36)}`,
+  "github pat": `token github_pat_${"P".repeat(30)}`,
+  "google api": `apiKey: "AIza${"z".repeat(35)}"`,
+  expo: `EXPO_TOKEN=${"e".repeat(40)}`,
+  aws: `aws_access_key_id = AKIA${"Q".repeat(16)}`,
+  pgp: `-----BEGIN PGP ${"PRIVATE"} KEY BLOCK-----`,
 };
+
+/** Çıktıdaki tür adında aranacak parça (küçük harf). */
+const ETIKET = { servis: "private_key alan", "github pat": "github", "google api": "google api" };
 
 /** @type {string[]} */
 const klasorler = [];
@@ -75,7 +88,7 @@ describe("pre-commit kancası: içerik taraması", () => {
   });
 
   it.each(Object.entries(ORNEKLER))(
-    "%s türünü yakalar, satırı basmaz, dosya:satır ve türü söyler (G2, G3)",
+    "%s türünü yakalar, satırı basmaz, dosya:satır ve türü söyler (G2, G3, G11)",
     (tur, satir) => {
       const depo = depoKur();
       hazirla(depo, { "src/ayar.txt": `bir\niki\n${satir} ${ISARET}\ndort\n` });
@@ -84,7 +97,7 @@ describe("pre-commit kancası: içerik taraması", () => {
       expect(cikti).toContain("src/ayar.txt:3");
       expect(cikti).not.toContain(ISARET);
       expect(cikti).not.toContain(satir.slice(-20));
-      expect(cikti.toLowerCase()).toContain(tur === "servis" ? "private_key alan" : tur);
+      expect(cikti.toLowerCase()).toContain(ETIKET[tur] ?? tur);
     },
   );
 
@@ -97,7 +110,67 @@ describe("pre-commit kancası: içerik taraması", () => {
     expect(kod).toBe(1);
     expect(cikti).toContain("b.txt:5");
   });
+
+  it("NUL içeren (ikili sayılan) dosyadaki anahtarı da yakalar (G12)", () => {
+    const depo = depoKur();
+    hazirla(depo, {
+      "veri.dat": Buffer.concat([
+        Buffer.from([0, 1, 2, 0, 10]),
+        Buffer.from(`${ORNEKLER.mute} ${ISARET}\n`),
+      ]),
+    });
+    const { kod, cikti } = kancaCalistir(depo);
+    expect(kod).toBe(1);
+    expect(cikti).toContain("veri.dat");
+    expect(cikti).not.toContain(ISARET);
+  });
+
+  it(".gitattributes ile -diff işaretli dosyayı da tarar (G12)", () => {
+    const depo = depoKur();
+    hazirla(depo, {
+      ".gitattributes": "*.bin -diff\n",
+      "gizli.bin": `${ORNEKLER.mute}\n`,
+    });
+    const { kod, cikti } = kancaCalistir(depo);
+    expect(kod).toBe(1);
+    expect(cikti).toContain("gizli.bin");
+  });
+
+  it("kancanın kendisi de taranır: içine yazılan anahtar yakalanır (G14)", () => {
+    const depo = depoKur();
+    hazirla(depo, {
+      ".githooks/pre-commit": `${readFileSync(KANCA, "utf8")}\n# ${ORNEKLER.mute}\n`,
+    });
+    const { kod, cikti } = kancaCalistir(depo);
+    expect(kod).toBe(1);
+    expect(cikti).toContain(".githooks/pre-commit");
+  });
+
+  it("kancanın değiştirilmemiş hali kendi desenlerine takılmaz (G14)", () => {
+    const depo = depoKur();
+    hazirla(depo, { ".githooks/pre-commit": readFileSync(KANCA) });
+    const { kod, cikti } = kancaCalistir(depo);
+    expect(cikti).toBe("");
+    expect(kod).toBe(0);
+  });
 });
+
+/** Diskte oluşturulamayan yolları (Windows'ta `"` gibi) doğrudan indekse ekler. */
+function indekseEkle(depo, yol, icerik) {
+  const gecici = join(depo, ".gecici-blob");
+  writeFileSync(gecici, icerik);
+  const sha = git(depo, "hash-object", "-w", gecici).trim();
+  rmSync(gecici);
+  git(
+    depo,
+    "-c",
+    "core.protectNTFS=false",
+    "update-index",
+    "--add",
+    "--cacheinfo",
+    `100644,${sha},${yol}`,
+  );
+}
 
 describe("pre-commit kancası: dosya adı (G3)", () => {
   it.each([
@@ -118,7 +191,12 @@ describe("pre-commit kancası: dosya adı (G3)", () => {
     "service-account-prod.json",
     "mute-firebase-adminsdk-abc12.json",
     "GoogleService-Info.plist",
-  ])("%s eklenirse reddeder ve dosya adını söyler", (yol) => {
+    ".ENV",
+    "prod.PEM",
+    "Credentials.json",
+    "Mobil/Google-Services.json",
+    "sunucu/.Dev.Vars",
+  ])("%s eklenirse reddeder ve dosya adını söyler (G3, G9)", (yol) => {
     const depo = depoKur();
     hazirla(depo, { [yol]: Buffer.from([0, 1, 2, 3, 255, 0, 10]) });
     const { kod, cikti } = kancaCalistir(depo);
@@ -126,7 +204,18 @@ describe("pre-commit kancası: dosya adı (G3)", () => {
     expect(cikti).toContain(yol);
   });
 
-  it.each([".env.example", "sunucu/.dev.vars.example", "docs/anahtarlar.md"])(
+  it.each(['d"q/.env', "t\tab/.dev.vars", 'q"/google-services.json'])(
+    "tırnaklanan yol %j da reddedilir (G13)",
+    (yol) => {
+      const depo = depoKur();
+      indekseEkle(depo, yol, "X=1\n");
+      const { kod, cikti } = kancaCalistir(depo);
+      expect(kod).toBe(1);
+      expect(cikti).toContain(yol.split("/").at(-1));
+    },
+  );
+
+  it.each([".env.example", ".Env.Example", "sunucu/.dev.vars.example", "docs/anahtarlar.md"])(
     "%s serbest",
     (yol) => {
       const depo = depoKur();
