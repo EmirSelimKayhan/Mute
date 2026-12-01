@@ -1,0 +1,130 @@
+# Mute: Gereksinimler
+
+Sahibi: Saul (ürün ve gereksinim). Son güncelleme: 2026-12-01.
+Durum: Taslak v1. Kullanıcı cevapları işlendi; "Açık sorular" bölümündeki maddeler netleşince güncellenecek.
+
+## 1. Özet
+
+Mute, tek bir insan kullanıcıyla onun yapay zeka ajan ekibi arasında çalışan, çift yönlü bir mobil mesajlaşma uygulamasıdır. Ekipte Saul, Ada, Mira, Atlas, Murphy, Kerberos ve Bulut Claude bulunur. Ajanlar işleriyle ilgili güncelleme, soru, onay isteği ve hata bildirir. Kullanıcı bunları telefonunda anlık bildirimle alır ve aynı uygulamadan ajanlara cevap yazar.
+
+Kullanıcının verdiği kararlar (2026-12-01):
+
+| Konu | Karar |
+|---|---|
+| İletişim yönü | Tam çift yönlü sohbet |
+| Platform | Mobil uygulama |
+| Anlık bildirim | Şart (push) |
+| Barındırma | Bulutta, tek kullanıcı. Bulut Claude da mesaj gönderebilir. |
+
+Kullanıcı, bu seçimlerin kapsamı "bildirim panosu" yerine "sohbet uygulaması, push altyapısı ve bulut sunucusu" seviyesine çıkardığını bilerek onayladı.
+
+## 2. Kullanıcılar ve aktörler
+
+- **Kullanıcı (tek insan):** Mesajları telefonda okur, cevap yazar, onay verir veya reddeder.
+- **Terminal ajanları:** saul, ada, mira, atlas, murphy, kerberos. Kullanıcının bilgisayarında Claude Code alt ajanı olarak, yalnızca bir görev sırasında çalışırlar.
+- **Orkestra şefi:** Terminal Claude'un ana oturumu. Ajanları başlatır.
+- **Bulut Claude:** claude.ai/code oturumu. Bilgisayardan bağımsız çalışır.
+
+Ajanlar sürekli açık değildir. Bu, ürünün en önemli kısıtıdır (bkz. Bölüm 6).
+
+## 3. Kullanıcı hikâyeleri
+
+1. Kullanıcı olarak, bir ajan işini bitirdiğinde veya takıldığında telefonuma bildirim gelsin; böylece terminali izlemek zorunda kalmam.
+2. Kullanıcı olarak, her ajanla ayrı bir sohbet görmek istiyorum; böylece kimin ne dediğini karıştırmam.
+3. Kullanıcı olarak, tüm ajanlardan gelen mesajları tek bir akışta da görebilmek istiyorum; böylece genel durumu bir bakışta anlarım.
+4. Kullanıcı olarak, bir ajana mesaj yazabilmek istiyorum; böylece yön değiştirebilir veya sorusunu cevaplayabilirim.
+5. Kullanıcı olarak, onay isteyen bir mesaja tek dokunuşla "Onayla" veya "Reddet" diyebilmek istiyorum. Gerekirse buna kısa bir not ekleyebilmeliyim.
+6. Kullanıcı olarak, yazdığım mesajın ajan tarafından alınıp alınmadığını görmek istiyorum (bekliyor / alındı); böylece cevap gelmemesinin sebebini bilirim.
+7. Ajan olarak, tek bir çağrıyla kullanıcıya mesaj gönderebilmeliyim. Talimatlarıma eklenecek kısa bir kural bunun için yeterli olmalı.
+8. Ajan olarak, çalışmaya başladığımda bana gelmiş ve henüz okumadığım kullanıcı mesajlarını alabilmeliyim.
+9. Bulut Claude olarak, terminal ajanlarıyla aynı yolla kullanıcıya mesaj gönderip cevap alabilmeliyim.
+
+## 4. MVP kapsamı
+
+### Mesajlaşma
+- Kullanıcı ile her ajan arasında ayrı bir sohbet vardır. Ayrıca tüm sohbetleri birleştiren bir "Tümü" akışı bulunur.
+- Ajandan gelen her mesajda gönderen, metin, zaman ve tür bulunur. Türler: `bilgi`, `ilerleme`, `tamamlandı`, `soru`, `onay-gerekiyor`, `hata`.
+- Kullanıcı herhangi bir ajana serbest metin yazabilir.
+- `onay-gerekiyor` mesajında "Onayla" ve "Reddet" düğmeleri bulunur. İsteğe bağlı kısa bir not eklenebilir. Cevap, o mesaja bağlı bir kullanıcı mesajı olarak kaydedilir.
+- Kullanıcı mesajlarının teslim durumu görünür: `bekliyor` (ajan henüz almadı) ve `alındı` (ajan okudu).
+- Okunmamış sayaçları sohbet başına ve toplam olarak gösterilir.
+- Mesaj metni düz metindir. Kod blokları ve bağlantılar okunabilir görünmelidir.
+
+### Bildirim
+- Ajandan gelen her mesaj telefona push bildirimi olarak düşer.
+- `onay-gerekiyor`, `soru` ve `hata` türleri öne çıkan bildirim olarak gelir. `ilerleme` türü sessiz bildirim olur; ilerleme mesajları sık geleceği için telefonu sürekli titretmemelidir.
+- Bildirime dokununca ilgili sohbet açılır.
+
+### Ajan tarafı
+- Ajanlar (terminal ajanları ve Bulut Claude) tek bir çağrıyla mesaj gönderebilir.
+- Ajanlar kendilerine gelmiş, okunmamış kullanıcı mesajlarını çekebilir. Çekilen mesaj `alındı` durumuna geçer.
+- Her ajanın kimliği ayrıdır. Bir ajan başka bir ajan adına mesaj gönderemez.
+
+### Altyapı ve güvenlik (gereksinim seviyesinde)
+- Uygulama bulutta çalışır, kullanıcı her yerden erişir.
+- Yalnızca kullanıcı mobil uygulamaya giriş yapabilir.
+- Ajanlar gizli bir anahtarla kimlik doğrular. Anahtarlar repoya commit'lenmez ve iptal edilebilir olmalıdır.
+- Mesaj geçmişi kalıcıdır.
+
+## 5. Kapsam dışı (sonraki sürümler)
+
+- Dosya, görsel ve ses eki
+- Mesajlarda arama ve etiketleme
+- Çoklu kullanıcı, ekip hesapları, paylaşım
+- Grup sohbeti (birden fazla ajanın aynı sohbette konuşması)
+- Ajanlar arası mesajlaşma (SendMessage bunu zaten yapıyor)
+- Mesaj düzenleme ve silme
+- Web veya masaüstü arayüzü
+- Ajanı otomatik uyandırma: kullanıcı mesajı terminalde yeni bir ajan oturumu başlatmaz (bkz. Açık soru Y1)
+- Bildirim ayarlarının ajan veya tür bazında özelleştirilmesi (MVP'de sabit kurallar uygulanır)
+- Uygulama mağazasında herkese açık yayın (bkz. Açık soru Y2)
+
+## 6. Kabul kriterleri ("bitti" tanımı)
+
+MVP, aşağıdakilerin hepsi gerçek telefonda ve bulut ortamında gösterildiğinde biter:
+
+1. Bir terminal ajanı tek bir çağrıyla `onay-gerekiyor` mesajı gönderir. Kullanıcının telefonuna, uygulama kapalıyken, 10 saniye içinde bildirim düşer.
+2. Bildirime dokununca ilgili ajanın sohbeti açılır, mesaj öne çıkmış halde ve onay düğmeleriyle görünür.
+3. Kullanıcı "Reddet" düğmesine basıp not yazar. Mesaj `bekliyor` durumunda görünür.
+4. Aynı ajan bir sonraki çalışmasında bu cevabı çeker. Kullanıcının ekranında mesaj `alındı` durumuna geçer.
+5. Bulut Claude, terminal ajanlarıyla aynı yolla mesaj gönderir ve kullanıcı bunu kendi sohbetinde görür.
+6. Geçersiz veya iptal edilmiş anahtarla gönderilen mesaj reddedilir. Bir ajanın anahtarıyla başka ajan adına mesaj gönderilemez.
+7. Uygulama silinip yeniden kurulduğunda, giriş yapınca geçmiş eksiksiz geri gelir.
+8. `ilerleme` türündeki mesajlar sesli bildirim üretmez.
+
+## 7. Açık riskler ve Ada'nın çözmesi gereken sorular
+
+### R1. Kullanıcı mesaj yazdığında ajan çalışmıyorsa ne olur? (en büyük risk)
+Terminal ajanları alt ajandır. Yalnızca şef onları bir görev için başlattığında yaşarlar. Kullanıcı gece Murphy'ye mesaj yazarsa o mesajı okuyacak kimse yoktur.
+- **MVP gereksinimi:** Mesaj kaybolmaz. Kuyrukta `bekliyor` durumunda kalır ve ilgili ajan bir sonraki çalışmasında onu alır. Kullanıcı bu durumu ekranda görür.
+- **Ada'ya sorular:**
+  - Ajan çalışmaya başladığında bekleyen mesajlarını nasıl ve ne zaman kontrol edecek? Görev başında mı, belirli aralıklarla mı, onay beklerken mi?
+  - Ajan bir onay isteği gönderip cevabı bekliyorsa, bu bekleme nasıl yapılacak ve zaman aşımı ne olacak?
+  - Hiçbir terminal oturumu açık değilken mesaj kime gider? Şefe mi, Bulut Claude'a mı, yoksa kimseye mi?
+  - Otomatik uyandırma (mesaj gelince yeni bir Claude oturumu başlatmak) teknik olarak mümkün mü, maliyeti ne? MVP dışında tutuldu, ama mimari bu kapıyı kapatmamalı.
+
+### R2. Bulutta kimlik doğrulama
+- Kullanıcı mobil uygulamaya nasıl giriş yapacak? Tek kullanıcı olduğu için en basit güvenli yöntem tercih edilmeli.
+- Kerberos'un incelemesi gerekecek: oturum süresi, telefon kaybolursa oturumun iptali.
+
+### R3. Ajanların anahtarı güvenli şekilde nasıl kullanacağı
+- Terminal ajanları anahtarı nereden okuyacak? Ortam değişkeni, yerel ve git dışı bir dosya ya da işletim sisteminin anahtar deposu olabilir.
+- Bulut Claude'un anahtarı claude.ai/code ortamına nasıl verilecek? Bu oturum kod ve günlükleri GitHub'a gönderebilir; anahtar bunlara sızmamalı.
+- Ajan başına mı ayrı anahtar olacak, yoksa tek anahtar ve beyan edilen ajan adı mı kullanılacak? Gereksinim olarak ajan başına ayrı kimlik istiyoruz (Kabul kriteri 6).
+- Anahtar iptali ve yenilemesi nasıl yapılacak?
+
+### R4. Push bildirimi ve mobil dağıtım
+- Push bildirimi platform hizmetlerine (Apple / Google) bağlıdır. Hesap ve maliyet gerekebilir; bu dış servis ve ücret kararıdır, kullanıcı onayı gerekir.
+- iOS'ta uygulamayı kişisel telefona kurmak için geliştirici hesabı gerekebilir (bkz. Y2).
+
+### R5. Maliyet
+- Bulut barındırma ve push servislerinin aylık maliyeti tahmin edilmeli ve kullanıcıya sunulmalı.
+
+### R6. Mesaj gürültüsü
+- Altı ajan ve Bulut Claude sık `ilerleme` mesajı atarsa uygulama kullanılmaz hale gelir. Ajan talimatlarına "ne zaman mesaj atılır" kuralı eklenmeli. Bu bir ürün kuralıdır, Saul ve şef birlikte yazacak.
+
+## 8. Kullanıcıya sorulacak yeni sorular
+
+- **Y1. Ajan çalışmıyorken yazılan mesaj:** MVP'de mesaj kuyrukta bekler ve ajan bir sonraki çalışmasında okur (önerim). Kabul edilebilir mi, yoksa otomatik uyandırma ilk sürümde şart mı?
+- **Y2. Telefon platformu:** iPhone mu, Android mi, ikisi mi? Uygulama yalnızca kendi telefonuna mı kurulacak, yoksa mağazada yayınlanacak mı? (Önerim: tek platform, yalnızca kişisel kurulum.)
+- **Y3. Bütçe:** Bulut barındırma, push servisi ve gerekirse Apple geliştirici hesabı (yıllık ücret) için aylık veya yıllık bir üst sınır var mı?
