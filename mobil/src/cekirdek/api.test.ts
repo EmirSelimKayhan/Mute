@@ -1,6 +1,14 @@
 import type { KullaniciMesajGonderIstek } from "@mute/ortak";
 import { describe, expect, it } from "vitest";
-import { AgHatasi, ApiHatasi, hataMesaji, httpApi, tekrarliGonder } from "./api";
+import {
+  AgHatasi,
+  ApiHatasi,
+  hataMesaji,
+  httpApi,
+  kapaliApi,
+  tekrarliGonder,
+  YapilandirmaHatasi,
+} from "./api";
 import { idYap, mesajYap } from "./test-yardimci";
 
 type Kayit = { url: string; yontem: string; yetki: string | null; govde: unknown };
@@ -179,5 +187,49 @@ describe("hataMesaji", () => {
 
   it("yetki yoksa hesabın izinli olmadığını söyler", () => {
     expect(hataMesaji(new ApiHatasi(403, "yetki_yok", "x"))).toMatch(/hesap/i);
+  });
+
+  it("geçersiz istekte sunucunun ham (İngilizce, zod) metnini göstermez, Türkçe genel metne düşer", () => {
+    const ham = "limit: Too big: expected number to be <=100";
+    const m = hataMesaji(new ApiHatasi(400, "gecersiz_istek", ham, { limit: "Too big" }));
+    expect(m).not.toContain("Too big");
+    expect(m).toMatch(/kabul etmedi/i);
+  });
+
+  it("geçersiz istekte metin alanı sorunluysa kullanıcıya mesaj kurallarını söyler", () => {
+    const ham = "metin: Too big: expected string to have <=8000 characters";
+    const m = hataMesaji(new ApiHatasi(400, "gecersiz_istek", ham, { metin: "Too big" }));
+    expect(m).not.toContain("Too big");
+    expect(m).toMatch(/8000/);
+  });
+
+  it("geçersiz istekte alan bilgisi yoksa da Türkçe genel metin döner", () => {
+    expect(hataMesaji(new ApiHatasi(400, "gecersiz_istek", ""))).toMatch(/kabul etmedi/i);
+  });
+});
+
+describe("kapaliApi", () => {
+  const MESAJ = "Bu derlemede sunucu adresi tanımlı değil.";
+
+  it("her çağrıyı yapılandırma hatasıyla reddeder, sahte veri döndürmez (kapalı-hata)", async () => {
+    const api = kapaliApi(MESAJ);
+    const cagrilar: Array<() => Promise<unknown>> = [
+      () => api.sohbetler(),
+      () => api.mesajlar({ ajan: "ada" }),
+      () => api.gonder({ ajan: "ada", metin: "x", istemci_id: "a" } as KullaniciMesajGonderIstek),
+      () => api.okundu({ son_id: idYap(1) }),
+      () => api.cihazKaydet("b"),
+      () => api.cihazSil("c"),
+    ];
+    for (const c of cagrilar) {
+      await expect(c()).rejects.toBeInstanceOf(YapilandirmaHatasi);
+    }
+  });
+
+  it("hata mesajı ekranda olduğu gibi gösterilir", async () => {
+    const hata = await kapaliApi(MESAJ)
+      .sohbetler()
+      .catch((e: unknown) => e);
+    expect(hataMesaji(hata)).toBe(MESAJ);
   });
 });

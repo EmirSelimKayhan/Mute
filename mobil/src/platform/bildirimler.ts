@@ -3,13 +3,19 @@
  * Kurallar src/cekirdek/bildirim.ts içinde ve testlidir.
  */
 import * as Notifications from "expo-notifications";
-import { kanalTanimlari } from "../cekirdek/bildirim";
+import { type KilitEkrani, kanalTanimlari } from "../cekirdek/bildirim";
 
 const ONEM = {
   yuksek: Notifications.AndroidImportance.HIGH,
   varsayilan: Notifications.AndroidImportance.DEFAULT,
   dusuk: Notifications.AndroidImportance.LOW,
 } as const;
+
+const GORUNURLUK: Record<KilitEkrani, Notifications.AndroidNotificationVisibility> = {
+  acik: Notifications.AndroidNotificationVisibility.PUBLIC,
+  ozel: Notifications.AndroidNotificationVisibility.PRIVATE,
+  gizli: Notifications.AndroidNotificationVisibility.SECRET,
+};
 
 /** Uygulama ön plandayken gelen bildirim sistem çubuğunda yine gösterilir, liste ayrıca yenilenir. */
 Notifications.setNotificationHandler({
@@ -30,6 +36,7 @@ export async function kanallariOlustur(): Promise<void> {
       sound: k.ses ? "default" : null,
       enableVibrate: k.titresim,
       vibrationPattern: k.titresim ? [0, 250, 150, 250] : null,
+      lockscreenVisibility: GORUNURLUK[k.kilitEkrani],
     });
   }
 }

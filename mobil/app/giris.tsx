@@ -54,7 +54,12 @@ export default function Giris() {
             {hata}
           </Text>
         )}
-        <Dugme baslik="Google ile giriş yap" onPress={basla} yukleniyor={yukleniyor} />
+        <Dugme
+          baslik="Google ile giriş yap"
+          onPress={basla}
+          yukleniyor={yukleniyor}
+          devreDisi={mod.tur === "hata"}
+        />
         {mod.tur === "sahte" && (
           <Text style={[YAZI.kucuk, { color: renk.ikincilMetin, textAlign: "center" }]}>
             Deneme modu: sunucu adresi tanımlı değil, örnek verilerle çalışılıyor.

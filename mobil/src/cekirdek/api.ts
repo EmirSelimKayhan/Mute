@@ -9,6 +9,7 @@ import {
   type HataKodu,
   HataYanitSema,
   type KullaniciMesajGonderIstek,
+  METIN_AZAMI,
   type Mesaj,
   MesajYanitSema,
   type OkunduIstek,
@@ -44,6 +45,30 @@ export class ApiHatasi extends Error {
     super(mesaj);
     this.name = "ApiHatasi";
   }
+}
+
+/** Uygulama yapılandırılmadan derlenmiş (ör. sürümde sunucu adresi yok). Mesaj ekranda gösterilir. */
+export class YapilandirmaHatasi extends Error {
+  constructor(mesaj: string) {
+    super(mesaj);
+    this.name = "YapilandirmaHatasi";
+  }
+}
+
+/**
+ * Yapılandırma hatasında kullanılan API: her çağrı reddedilir. Sahte veriye düşmek yerine
+ * kapalı kalır (docs/guvenlik.md G1).
+ */
+export function kapaliApi(mesaj: string): MuteApi {
+  const reddet = () => Promise.reject(new YapilandirmaHatasi(mesaj));
+  return {
+    sohbetler: reddet,
+    mesajlar: reddet,
+    gonder: reddet,
+    okundu: reddet,
+    cihazKaydet: reddet,
+    cihazSil: reddet,
+  };
 }
 
 export class AgHatasi extends Error {
@@ -174,6 +199,7 @@ export async function tekrarliGonder(
 
 /** Kullanıcıya gösterilecek kısa, ne yapacağını söyleyen hata metni. */
 export function hataMesaji(e: unknown): string {
+  if (e instanceof YapilandirmaHatasi) return e.message;
   if (e instanceof AgHatasi) return "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.";
   if (e instanceof ApiHatasi) {
     switch (e.kod) {
@@ -185,8 +211,13 @@ export function hataMesaji(e: unknown): string {
         return "Oturumun süresi doldu. Yeniden giriş yap.";
       case "cok_fazla_istek":
         return "Çok fazla istek gönderildi. Biraz sonra tekrar dene.";
+      // Sunucunun metni zod'un İngilizce iletisidir ve sözleşmeye bağlı değildir (ADR 007);
+      // kullanıcıya gösterilmez, hata ayıklama için e.message üzerinde kalır.
       case "gecersiz_istek":
-        return e.message || "İstek geçersiz.";
+        if (e.alanlar && "metin" in e.alanlar) {
+          return `Mesaj kabul edilmedi: boş olamaz ve en fazla ${METIN_AZAMI} karakter olabilir.`;
+        }
+        return "Sunucu bu isteği kabul etmedi. Uygulama sürümü sunucuyla uyumsuz olabilir.";
       case "bulunamadi":
         return "Aranan kayıt bulunamadı.";
       default:
