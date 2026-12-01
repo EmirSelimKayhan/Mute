@@ -97,3 +97,35 @@ Mira'ya giden bulgu yok: mobil uygulama bu testlerin kapsamında değil. Cihaz d
 12. G5: `adb shell dumpsys package com.mute.uygulama | findstr ALLOW_BACKUP` çıktısında bayrak olmamalı. (Çözümlenmiş yapılandırmada `allowBackup: false` doğrulandı.)
 13. `gecersiz_istek`: Sunucu 400 döndüğünde ekranda İngilizce zod metni görünmemeli. `alanlar.metin` varsa "Mesaj kabul edilmedi: boş olamaz ve en fazla 8000 karakter olabilir." çıkmalı, yoksa genel Türkçe metin çıkmalı.
 14. Yayından sonra: Cloudflare panosunda istek başına CPU süresi (p50/p99), 10 ms sınırıyla karşılaştırılmalı. İlk push isteği (soğuk izolat) ayrıca incelenmeli.
+
+## Yeniden test: Atlas düzeltmeleri (`feature/atlas-duzeltmeler`, 0346127)
+
+Murphy, 2026-12-01. Dal ayrı bir worktree'de açıldı, `e2e/kabul.e2e.mjs`'nin yeni sürümü (main) bu dalın CLI'sine karşı, temiz bir yerel D1 ile çalıştırıldı.
+
+Testlerdeki değişiklikler: eski "8000 emoji, sınır tutarsız" testi kaldırıldı (artık eskimişti). Yerine yeni senaryolar eklendi:
+- B1: 4000 emoji + 1 harf (8001 birim) yerelde reddedilir. Sunucu adresi ulaşılamayan bir porta çevrilir; çıkış 3 değil 1 gelirse istek sunucuya hiç gitmemiş demektir. 4000 emoji (tam 8000 birim) gönderilip kaydedilir.
+- B2: `1h`, `1.5m`, `5ms`, `9M`, `3x` için çıkış 1 ve sunucuya mesaj gitmemeli.
+- B3: `5s` beklemede 2. sn'de verilen karar yakalanır (çıkış 0). Karar yoksa ≥ 4,5 sn sonra çıkış 4. `12s` beklemede 10,8. sn'de verilen karar 12. sn'deki son sorguda yakalanır.
+- G6: `anahtar-uret saul --disa-aktar` yönlendirilmiş çıktıda çıkış 1 verir; anahtar basılmaz, `anahtarlar.json` değişmez, eski anahtar geçerli kalır.
+
+Sonuç (Atlas'ın dalı):
+
+```
+ℹ tests 43
+ℹ pass 43
+ℹ fail 0
+ℹ duration_ms 52515.8172
+```
+
+Yeni testlerin bu hataları gerçekten yakaladığı da denendi. Aynı testler main'deki eski CLI'ye karşı çalıştırıldığında 11 testten 10'u kaldı. Yalnızca 4000 emoji testi geçti; bu beklenen bir sonuç, çünkü o gönderim eskiden de geçerliydi:
+
+```
+ℹ pass 1
+ℹ fail 10
+```
+
+Ayrıca: `arac/` birim testleri (vitest, `mute.test.mjs` + `pre-commit.test.mjs`) 84/84 geçti.
+
+B1, B2, B3 ve G6 doğrulandı. Dal main'e birleştirilince e2e bir kez daha main üzerinde çalıştırılmalı.
+
+Not (test ortamı): Atlas'ın kendi `wrangler dev`'i 8799'da açık kalmıştı. İkinci bir süreç aynı porta hata vermeden bağlanıyor ve istekler öbür sunucuya gidebiliyor (ilk denemede "yönetim anahtarı geçersiz" hatası bu yüzden geldi). Paralel çalışırken her ajan ayrı port kullanmalı ve sunucu adresini `MUTE_E2E_SUNUCU` ile vermeli.

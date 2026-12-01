@@ -607,30 +607,98 @@ describe("Hatalı girdi ve sınırlar", () => {
 
 // ---------------------------------------------------------------------------------------------
 describe("CLI kenar durumları (Murphy)", () => {
-  it("8000 emoji: CLI yerel kontrolü geçer ama sunucu reddeder (çıkış 1, sınır tutarsız)", async () => {
-    // CLI Array.from ile kod noktası sayar; sunucu (zod) UTF-16 birim sayar. Bkz. rapor.
-    const s = await cli(["gonder", "--ben", "ada", "😀".repeat(8000)], { ev: EV });
-    assert.equal(s.kod, 1);
+  // Ulaşılamayan sunucu: CLI isteği yerelde reddederse çıkış 1, sunucuya gitmeye kalkarsa çıkış 3.
+  const OLU_SUNUCU = "http://127.0.0.1:9";
+
+  it("B1: 8001 UTF-16 birimi (4000 emoji + 1 harf) sunucuya gitmeden yerelde reddedilir", async () => {
+    const env = { MUTE_SUNUCU: OLU_SUNUCU, MUTE_ANAHTAR: anahtarlar.ada };
+    const s = await cli(["gonder", `${"😀".repeat(4000)}x`], { env, ev: EV });
+    assert.equal(s.kod, 1, `çıkış ${s.kod}: ${s.hata}`);
     assert.match(s.hata, /8000/);
+    const emoji = await cli(["gonder", "😀".repeat(8000)], { env, ev: EV });
+    assert.equal(emoji.kod, 1, "8000 emoji (16000 birim) yerelde reddedilmeli");
   });
 
-  it("--bekle 1h reddedilmeli (çıkış 1), sessizce 9 dakika beklememeli", async () => {
-    // 15 sn içinde bitmezse CLI '1h'yi metne katıp 9 dakika bekliyor demektir.
-    const s = await cli(["onay", "--ben", "mira", "--bekle", "1h", "süre biçimi"], {
-      ev: EV,
-      zamanAsimiMs: 15_000,
+  it("B1: 4000 emoji (tam 8000 UTF-16 birimi) CLI ile gönderilir ve kaydedilir", async () => {
+    const metin = "😀".repeat(4000);
+    const s = await cli(["gonder", "--ben", "ada", metin], { ev: EV });
+    assert.equal(s.kod, 0, s.hata);
+    const m = (await sohbetMesajlari("ada")).find((x) => x.metin === metin);
+    assert.ok(m, "mesaj kaydedilmedi");
+    assert.equal(m.metin.length, 8000);
+  });
+
+  for (const sure of ["1h", "1.5m", "5ms", "9M", "3x"]) {
+    it(`B2: --bekle ${sure} kullanım hatası (çıkış 1), mesaj gönderilmez`, async () => {
+      const metin = `süre biçimi ${sure} ${randomUUID()}`;
+      const s = await cli(["onay", "--ben", "mira", "--bekle", sure, metin], {
+        ev: EV,
+        zamanAsimiMs: 15_000,
+      });
+      assert.equal(s.kod, 1, `\`--bekle ${sure}\` kullanım hatası vermeli`);
+      const gonderilen = (await sohbetMesajlari("mira")).filter((m) => m.metin.includes(metin));
+      assert.equal(gonderilen.length, 0, "mesaj gönderilmemeli");
     });
-    assert.equal(s.kod, 1, "`--bekle 1h` kullanım hatası vermeli");
+  }
+
+  it("B3: --bekle 5s süre sonunda sorgular; karar 2. sn'de gelirse yakalanır (çıkış 0)", async () => {
+    const metin = `kısa bekleme ${randomUUID()}`;
+    const surec = cli(["onay", "--ben", "mira", "--bekle", "5s", metin], { ev: EV });
+    let istek;
+    for (let i = 0; i < 8 && !istek; i++) {
+      await bekle(250);
+      istek = (await sohbetMesajlari("mira")).find((m) => m.metin === metin);
+    }
+    assert.ok(istek, "onay isteği sunucuya düşmedi");
+    const karar = await kullaniciYazar({
+      ajan: "mira",
+      tip: "onay",
+      metin: "",
+      yanit_id: istek.id,
+    });
+    assert.equal(karar.durum, 201);
+    const s = await surec;
+    assert.equal(s.kod, 0, `çıkış ${s.kod}: ${s.hata}`);
+    assert.match(s.cikti, /Karar: ONAY/);
   });
 
-  it("--bekle 5s en az bir kez sorgulamadan 'süre doldu' dememeli", async () => {
+  it("B3: --bekle 5s karar yoksa yaklaşık 5 sn sonra çıkış 4", async () => {
     const baslangic = Date.now();
-    const s = await cli(["onay", "--ben", "mira", "--bekle", "5s", "kısa bekleme"], { ev: EV });
+    const s = await cli(["onay", "--ben", "mira", "--bekle", "5s", "kimse cevap vermeyecek"], {
+      ev: EV,
+    });
     const sure = Date.now() - baslangic;
-    assert.ok(
-      s.kod === 1 || sure >= 4_000,
-      `çıkış ${s.kod}, ${sure} ms sonra: hiç beklemeden süre doldu dedi`,
-    );
+    assert.equal(s.kod, 4, s.hata);
+    assert.ok(sure >= 4_500, `${sure} ms sonra süre doldu dedi`);
+  });
+
+  it("B3: --bekle 12s 10. sn'den sonra gelen kararı 12. sn'deki son sorguda yakalar", async () => {
+    const metin = `on iki saniye ${randomUUID()}`;
+    const baslangic = Date.now();
+    const surec = cli(["onay", "--ben", "mira", "--bekle", "12s", metin], { ev: EV });
+    let istek;
+    for (let i = 0; i < 8 && !istek; i++) {
+      await bekle(250);
+      istek = (await sohbetMesajlari("mira")).find((m) => m.metin === metin);
+    }
+    assert.ok(istek, "onay isteği sunucuya düşmedi");
+    await bekle(Math.max(0, 10_800 - (Date.now() - baslangic)));
+    const karar = await kullaniciYazar({ ajan: "mira", tip: "red", metin: "", yanit_id: istek.id });
+    assert.equal(karar.durum, 201);
+    const s = await surec;
+    assert.equal(s.kod, 0, `çıkış ${s.kod}: ${s.hata}`);
+    assert.match(s.cikti, /Karar: RED/);
+  });
+
+  it("G6: --disa-aktar yönlendirilmiş çıktıda çıkış 1, anahtar üretilmez, dosya değişmez", async () => {
+    const dosya = join(EV, ".mute", "anahtarlar.json");
+    const once = readFileSync(dosya, "utf8");
+    const s = await cli(["yonetim", "anahtar-uret", "saul", "--disa-aktar"], { ev: EV });
+    assert.equal(s.kod, 1);
+    assert.ok(!/mute_saul_[A-Za-z0-9_-]{43}/.test(`${s.cikti}${s.hata}`), "anahtar basılmamalı");
+    assert.equal(readFileSync(dosya, "utf8"), once, "anahtarlar.json değişmemeli");
+    const r = await api("/ajan/ben", { token: anahtarlar.saul });
+    assert.equal(r.durum, 200, "eski saul anahtarı hâlâ geçerli olmalı");
   });
 });
 
