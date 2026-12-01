@@ -1,7 +1,7 @@
 # Mute: Mimari önerisi
 
 Sahibi: Ada (mimar). Tarih: 2026-12-01. Dayanak: `docs/gereksinimler.md` v2.
-**Durum: Taslak, kullanıcı onayı bekleniyor.** Onaylanan kararlar `docs/kararlar/` altına ADR olarak yazılacak, API ve veri modeli `docs/api.md` ve `docs/veri-modeli.md` dosyalarına taşınacak. O zamana kadar hiçbir hesap açılmaz, iskelet kurulmaz.
+**Durum: Onaylandı (2026-12-01).** Kullanıcı Bölüm 10'daki dört sorunun hepsinde önerilen seçeneği seçti. Kararlar `docs/kararlar/001-006` altında ADR olarak kayıtlı. Bu belgenin API ve veri modeli bölümleri taslak niteliğindedir; bağlayıcı olanlar `docs/api.md` ve `docs/veri-modeli.md` dosyalarıdır.
 
 ## 1. Bir bakışta
 
@@ -148,7 +148,7 @@ Bash aracının en fazla 10 dakikalık zaman aşımı olduğu için bekleme üst
 
 ```
 ajanlar
-  id            TEXT PK     saul | ada | mira | atlas | murphy | kerberos | bulut (| sef, Soru 4)
+  id            TEXT PK     saul | ada | mira | atlas | murphy | kerberos | bulut | sef
   gorunen_ad    TEXT
   aktif         INTEGER
 
@@ -259,6 +259,8 @@ Bölüm 2'deki tabloda her servis ücretsiz, kartsız ve aşımda durur. Workers
 | Anahtar ve oturum incelemesi, pre-commit kancası, APK imzası, `docs/kurulum.md` | Kerberos |
 
 ## 10. Kullanıcının onaylaması gereken kararlar
+
+> Hepsi 2026-12-01'de önerilen seçenekle onaylandı (S4 dahil: Şef sohbeti eklenir).
 
 1. **Backend ve barındırma hangisi olsun?**
    - (Önerilen) Cloudflare Workers + D1, push için Firebase (FCM + Google girişi). Uyumaz, kart istemez.
