@@ -160,4 +160,3 @@ export function ajanKimligi(c: Context<HonoOrtam>): { ajan: Ajan; gorunen_ad: st
   if (k.tur !== "ajan") throw yetkiYok();
   return { ajan: k.ajan, gorunen_ad: AJAN_GORUNEN_AD[k.ajan] };
 }
-
