@@ -1,7 +1,7 @@
 # Mute: Gereksinimler
 
 Sahibi: Saul (ürün ve gereksinim). Son güncelleme: 2026-12-01.
-Durum: Taslak v1. Kullanıcı cevapları işlendi; "Açık sorular" bölümündeki maddeler netleşince güncellenecek.
+Durum: v2. Kullanıcıya sorulan tüm sorular cevaplandı. Mimari için Ada'ya hazır.
 
 ## 1. Özet
 
@@ -12,9 +12,12 @@ Kullanıcının verdiği kararlar (2026-12-01):
 | Konu | Karar |
 |---|---|
 | İletişim yönü | Tam çift yönlü sohbet |
-| Platform | Mobil uygulama |
+| Platform | Mobil uygulama, yalnızca Android |
+| Dağıtım | Kişisel kurulum (APK); mağazada yayın yok |
 | Anlık bildirim | Şart (push) |
 | Barındırma | Bulutta, tek kullanıcı. Bulut Claude da mesaj gönderebilir. |
+| Çalışmayan ajana yazılan mesaj | Kuyrukta bekler; ajan bir sonraki çalışmasında okur. Otomatik uyandırma sonraya kalır, mimari bu kapıyı açık bırakır. |
+| Bütçe | Sıfır. Yalnızca ücretsiz katmanlar kullanılır. |
 
 Kullanıcı, bu seçimlerin kapsamı "bildirim panosu" yerine "sohbet uygulaması, push altyapısı ve bulut sunucusu" seviyesine çıkardığını bilerek onayladı.
 
@@ -62,6 +65,8 @@ Ajanlar sürekli açık değildir. Bu, ürünün en önemli kısıtıdır (bkz. 
 
 ### Altyapı ve güvenlik (gereksinim seviyesinde)
 - Uygulama bulutta çalışır, kullanıcı her yerden erişir.
+- Mobil uygulama yalnızca Android içindir ve APK olarak kişisel telefona kurulur.
+- Bütün servisler (barındırma, veritabanı, push) ücretsiz katmanda kalır. Kredi kartı gerektiren veya ücretsiz katmanı aşınca kendiliğinden ücretlendiren bir servis, kullanıcı onayı olmadan seçilmez.
 - Yalnızca kullanıcı mobil uygulamaya giriş yapabilir.
 - Ajanlar gizli bir anahtarla kimlik doğrular. Anahtarlar repoya commit'lenmez ve iptal edilebilir olmalıdır.
 - Mesaj geçmişi kalıcıdır.
@@ -75,13 +80,15 @@ Ajanlar sürekli açık değildir. Bu, ürünün en önemli kısıtıdır (bkz. 
 - Ajanlar arası mesajlaşma (SendMessage bunu zaten yapıyor)
 - Mesaj düzenleme ve silme
 - Web veya masaüstü arayüzü
-- Ajanı otomatik uyandırma: kullanıcı mesajı terminalde yeni bir ajan oturumu başlatmaz (bkz. Açık soru Y1)
+- iPhone (iOS) uygulaması
+- Ajanı otomatik uyandırma: kullanıcı mesajı terminalde yeni bir ajan oturumu başlatmaz. Mimari buna sonradan izin verecek şekilde kurulur.
 - Bildirim ayarlarının ajan veya tür bazında özelleştirilmesi (MVP'de sabit kurallar uygulanır)
-- Uygulama mağazasında herkese açık yayın (bkz. Açık soru Y2)
+- Google Play veya başka bir mağazada yayın
+- Ücretli servis veya ücretli katman
 
 ## 6. Kabul kriterleri ("bitti" tanımı)
 
-MVP, aşağıdakilerin hepsi gerçek telefonda ve bulut ortamında gösterildiğinde biter:
+MVP, aşağıdakilerin hepsi kullanıcının Android telefonunda (APK ile kurulmuş) ve bulut ortamında gösterildiğinde biter:
 
 1. Bir terminal ajanı tek bir çağrıyla `onay-gerekiyor` mesajı gönderir. Kullanıcının telefonuna, uygulama kapalıyken, 10 saniye içinde bildirim düşer.
 2. Bildirime dokununca ilgili ajanın sohbeti açılır, mesaj öne çıkmış halde ve onay düğmeleriyle görünür.
@@ -91,12 +98,13 @@ MVP, aşağıdakilerin hepsi gerçek telefonda ve bulut ortamında gösterildiğ
 6. Geçersiz veya iptal edilmiş anahtarla gönderilen mesaj reddedilir. Bir ajanın anahtarıyla başka ajan adına mesaj gönderilemez.
 7. Uygulama silinip yeniden kurulduğunda, giriş yapınca geçmiş eksiksiz geri gelir.
 8. `ilerleme` türündeki mesajlar sesli bildirim üretmez.
+9. Sistemin bir aylık çalışmasının maliyeti sıfırdır. Kullanılan her servis ücretsiz katmandadır ve bu, `docs/kararlar/` altında belgelenmiştir.
 
 ## 7. Açık riskler ve Ada'nın çözmesi gereken sorular
 
 ### R1. Kullanıcı mesaj yazdığında ajan çalışmıyorsa ne olur? (en büyük risk)
 Terminal ajanları alt ajandır. Yalnızca şef onları bir görev için başlattığında yaşarlar. Kullanıcı gece Murphy'ye mesaj yazarsa o mesajı okuyacak kimse yoktur.
-- **MVP gereksinimi:** Mesaj kaybolmaz. Kuyrukta `bekliyor` durumunda kalır ve ilgili ajan bir sonraki çalışmasında onu alır. Kullanıcı bu durumu ekranda görür.
+- **Karar (kullanıcı, 2026-12-01):** Mesaj kaybolmaz. Kuyrukta `bekliyor` durumunda kalır ve ilgili ajan bir sonraki çalışmasında onu alır. Kullanıcı bu durumu ekranda görür. Otomatik uyandırma sonraya kalır, ama mimari onu sonradan eklemeye izin vermelidir.
 - **Ada'ya sorular:**
   - Ajan çalışmaya başladığında bekleyen mesajlarını nasıl ve ne zaman kontrol edecek? Görev başında mı, belirli aralıklarla mı, onay beklerken mi?
   - Ajan bir onay isteği gönderip cevabı bekliyorsa, bu bekleme nasıl yapılacak ve zaman aşımı ne olacak?
@@ -114,17 +122,19 @@ Terminal ajanları alt ajandır. Yalnızca şef onları bir görev için başlat
 - Anahtar iptali ve yenilemesi nasıl yapılacak?
 
 ### R4. Push bildirimi ve mobil dağıtım
-- Push bildirimi platform hizmetlerine (Apple / Google) bağlıdır. Hesap ve maliyet gerekebilir; bu dış servis ve ücret kararıdır, kullanıcı onayı gerekir.
-- iOS'ta uygulamayı kişisel telefona kurmak için geliştirici hesabı gerekebilir (bkz. Y2).
+- Yalnızca Android hedefleniyor, APK kişisel kurulumla telefona yüklenecek. Apple tarafındaki maliyet ve hesap sorunu ortadan kalktı.
+- Android push bildirimi bir dış servise bağlıdır. Ada, ücretsiz bir seçenek bulmalı ve seçimi kullanıcı onayına sunmalıdır (dış servis kararı).
+- APK'nın nasıl imzalanıp telefona yükleneceği ve güncelleneceği belgelenmeli.
 
-### R5. Maliyet
-- Bulut barındırma ve push servislerinin aylık maliyeti tahmin edilmeli ve kullanıcıya sunulmalı.
+### R5. Maliyet (bütçe sıfır)
+- Barındırma, veritabanı ve push servisinin hepsi ücretsiz katmanda kalmalı.
+- Ada şunları denetlemeli: ücretsiz katmanın sınırları (istek sayısı, depolama, uyku/soğuk başlatma), sınır aşılınca ne olduğu (durma mı, otomatik ücretlendirme mi) ve kredi kartı isteyip istemediği.
+- Ücretsiz katmandaki sunucu uykuya geçiyorsa, kabul kriteri 1'deki 10 saniyelik bildirim süresi tehlikeye girer. Bu çelişki çıkarsa Saul'a ve şefe haber verilmeli. Kriter, kullanıcı onayı olmadan gevşetilmez.
 
 ### R6. Mesaj gürültüsü
 - Altı ajan ve Bulut Claude sık `ilerleme` mesajı atarsa uygulama kullanılmaz hale gelir. Ajan talimatlarına "ne zaman mesaj atılır" kuralı eklenmeli. Bu bir ürün kuralıdır, Saul ve şef birlikte yazacak.
 
-## 8. Kullanıcıya sorulacak yeni sorular
+## 8. Karar geçmişi
 
-- **Y1. Ajan çalışmıyorken yazılan mesaj:** MVP'de mesaj kuyrukta bekler ve ajan bir sonraki çalışmasında okur (önerim). Kabul edilebilir mi, yoksa otomatik uyandırma ilk sürümde şart mı?
-- **Y2. Telefon platformu:** iPhone mu, Android mi, ikisi mi? Uygulama yalnızca kendi telefonuna mı kurulacak, yoksa mağazada yayınlanacak mı? (Önerim: tek platform, yalnızca kişisel kurulum.)
-- **Y3. Bütçe:** Bulut barındırma, push servisi ve gerekirse Apple geliştirici hesabı (yıllık ücret) için aylık veya yıllık bir üst sınır var mı?
+- 2026-12-01: İletişim çift yönlü olacak, uygulama mobil olacak, push bildirimi şart, barındırma bulutta ve tek kullanıcılı.
+- 2026-12-01: Çalışmayan ajana yazılan mesaj kuyrukta bekler, otomatik uyandırma sonraya kalır. Platform yalnızca Android, kurulum kişisel. Bütçe sıfır, yalnızca ücretsiz katmanlar kullanılır.
