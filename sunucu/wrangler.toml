@@ -13,5 +13,5 @@ workers_dev = true
 binding = "DB"
 database_name = "mute"
 # Kurulumda `wrangler d1 create mute` çıktısındaki kimlik buraya yazılır (gizli değildir).
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "2a95a00a-f9df-4c2e-a6e1-753a8368a735"
 migrations_dir = "migrations"
