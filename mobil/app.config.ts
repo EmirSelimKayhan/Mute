@@ -101,5 +101,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           ]
         : []),
     ],
+    extra: {
+      ...config.extra,
+      // `npx eas-cli init` ile oluşturulan Expo projesi; gizli değil.
+      eas: { projectId: "d3055190-07b3-4e45-bff0-2d2286659aaf" },
+    },
   };
 };
